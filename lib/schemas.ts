@@ -1,0 +1,85 @@
+// JSON Schemas for Claude structured outputs.
+// Rules: every object sets `required` for all keys and `additionalProperties: false`.
+
+const str = { type: "string" } as const;
+const num = { type: "number" } as const;
+const bool = { type: "boolean" } as const;
+const strArr = { type: "array", items: str } as const;
+
+function obj(properties: Record<string, unknown>) {
+  return { type: "object", properties, required: Object.keys(properties), additionalProperties: false };
+}
+
+export const briefSchema = obj({
+  destination: str,
+  country: str,
+  centerLat: num,
+  centerLng: num,
+  startDate: str,
+  endDate: str,
+  travelers: str,
+  interests: strArr,
+  pace: str,
+  budget: str,
+  transport: str,
+  stayArea: str,
+  notes: str,
+  currency: str,
+});
+
+export const chatSchema = obj({
+  reply: str,
+  questions: {
+    type: "array",
+    items: obj({ id: str, question: str, options: strArr, allowMultiple: bool }),
+  },
+  ready: bool,
+  brief: briefSchema,
+});
+
+export const recommendSchema = obj({
+  intro: str,
+  categories: { type: "array", items: obj({ id: str, name: str }) },
+  items: {
+    type: "array",
+    items: obj({
+      id: str,
+      name: str,
+      localName: str,
+      category: str,
+      why: str,
+      details: obj({ what: str, how: str, when: str, cost: str, transport: str, tips: str }),
+      durationHours: num,
+      timeOfDay: { type: "string", enum: ["morning", "daytime", "evening", "lunch", "dinner", "anytime"] },
+      availableFrom: str,
+      availableTo: str,
+      closedWeekdays: { type: "array", items: { type: "integer" } },
+      booking: str,
+      costPerPerson: num,
+      area: str,
+      isDayTrip: bool,
+      travelHoursFromCenter: num,
+      searchQuery: str,
+      approxLat: num,
+      approxLng: num,
+      address: str,
+    }),
+  },
+});
+
+export const planSchema = obj({
+  verdict: { type: "string", enum: ["很轻松", "刚刚好", "有点赶", "太满了"] },
+  summary: str,
+  days: {
+    type: "array",
+    items: obj({
+      date: str,
+      title: str,
+      overnight: str,
+      items: { type: "array", items: obj({ id: str, start: str, end: str, note: str }) },
+    }),
+  },
+  unplaced: { type: "array", items: obj({ id: str, reason: str }) },
+  warnings: strArr,
+  tips: strArr,
+});
