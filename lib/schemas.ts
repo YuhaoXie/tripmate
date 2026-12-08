@@ -1,4 +1,4 @@
-// JSON Schemas for Claude structured outputs.
+// JSON Schemas for structured outputs (Claude uses them natively; DeepSeek gets them in the prompt).
 // Rules: every object sets `required` for all keys and `additionalProperties: false`.
 
 const str = { type: "string" } as const;

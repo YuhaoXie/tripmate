@@ -74,7 +74,7 @@ export default function DestinationView(props: {
     if (!props.ready) return props.onNeedSettings();
     if (!sel.ids.length || !dates.length) return;
     setErr("");
-    setBusy("Claude 正在规划…");
+    setBusy("AI 正在规划…");
     ctl.current = new AbortController();
     try {
       const items = sel.ids.map((id) => byId[id]).filter(Boolean);
@@ -82,7 +82,7 @@ export default function DestinationView(props: {
         "/api/plan",
         { brief: d.brief, items, dates, pace: sel.pace, mode: sel.mode, base: sel.base, extra: sel.extra },
         props.settings,
-        (e) => e.type === "progress" ? setBusy(`Claude 正在规划…已写出 ${e.chars} 字`) : e.type === "status" && setBusy(e.text),
+        (e) => e.type === "progress" ? setBusy(`AI 正在规划…已写出 ${e.chars} 字`) : e.type === "status" && setBusy(e.text),
         ctl.current.signal,
       );
       const p = done.plan;

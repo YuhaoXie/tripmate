@@ -27,7 +27,7 @@ export async function POST(req: Request) {
       send({ type: "done", plan: demoPlan(items, dates, cap) });
       return;
     }
-    send({ type: "status", text: "Claude 正在分析位置、开放时间和节奏…" });
+    send({ type: "status", text: "AI 正在分析位置、开放时间和节奏…" });
     const list = items.map((x) => ({
       id: x.id,
       名称: x.name,
@@ -72,6 +72,15 @@ ${JSON.stringify(list)}
       effort: "medium",
       onProgress: (c) => send({ type: "progress", chars: c }),
     });
-    send({ type: "done", plan: { ...plan, createdAt: Date.now() } });
+    const arr = (v: any) => (Array.isArray(v) ? v : []);
+    const clean = {
+      verdict: ["很轻松", "刚刚好", "有点赶", "太满了"].includes(plan.verdict) ? plan.verdict : "刚刚好",
+      summary: plan.summary || "",
+      days: arr(plan.days).map((d: any) => ({ date: String(d.date || ""), title: d.title || "", overnight: d.overnight || "", items: arr(d.items).filter((x: any) => x && x.id) })),
+      unplaced: arr(plan.unplaced),
+      warnings: arr(plan.warnings),
+      tips: arr(plan.tips),
+    };
+    send({ type: "done", plan: { ...clean, createdAt: Date.now() } });
   });
 }

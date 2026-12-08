@@ -103,7 +103,10 @@ ${notes.slice(0, 60000)}
     const center = { lat: brief.centerLat, lng: brief.centerLng };
     const prefix = Date.now().toString(36);
     const items: Item[] = [];
-    const raw = rec.items.slice(0, 45);
+    // Normalise: DeepSeek follows the schema from the prompt, not by enforcement, so fill any gaps.
+    rec.categories = Array.isArray(rec.categories) ? rec.categories : [];
+    const raw = (Array.isArray(rec.items) ? rec.items : []).filter((x) => x && x.name).slice(0, 45);
+    if (!raw.length) throw new Error("AI 没有返回推荐，请再试一次。");
     for (let i = 0; i < raw.length; i += 6) {
       const batch = raw.slice(i, i + 6);
       const hits = await Promise.all(
@@ -115,25 +118,25 @@ ${notes.slice(0, 60000)}
         const trust = h && (!approx.lat || km(approx, h) < (x.isDayTrip ? 150 : 60));
         items.push({
           id: `${prefix}-${x.id}`,
-          name: x.name,
-          localName: x.localName,
+          name: String(x.name),
+          localName: x.localName || "",
           category: x.category,
-          why: x.why,
-          details: x.details,
+          why: x.why || "",
+          details: { what: "", how: "", when: "", cost: "", transport: "", tips: "", ...(x.details || {}) },
           durationHours: Math.max(0.25, Math.min(12, Number(x.durationHours) || 1.5)),
-          timeOfDay: x.timeOfDay,
+          timeOfDay: ["morning", "daytime", "evening", "lunch", "dinner", "anytime"].includes(x.timeOfDay) ? x.timeOfDay : "anytime",
           availableFrom: x.availableFrom || "",
           availableTo: x.availableTo || "",
-          closedWeekdays: (x.closedWeekdays || []).filter((w: number) => w >= 0 && w <= 6),
+          closedWeekdays: (Array.isArray(x.closedWeekdays) ? x.closedWeekdays : []).filter((w: number) => w >= 0 && w <= 6),
           booking: x.booking || "",
           costPerPerson: Number(x.costPerPerson) || 0,
-          area: x.area,
+          area: x.area || "",
           isDayTrip: !!x.isDayTrip,
           travelHoursFromCenter: Number(x.travelHoursFromCenter) || 0,
-          searchQuery: x.searchQuery,
-          lat: trust ? h!.lat : x.approxLat,
-          lng: trust ? h!.lng : x.approxLng,
-          address: trust ? h!.address : x.address,
+          searchQuery: x.searchQuery || "",
+          lat: trust ? h!.lat : Number(x.approxLat) || center.lat,
+          lng: trust ? h!.lng : Number(x.approxLng) || center.lng,
+          address: trust ? h!.address : x.address || "",
           located: trust ? "google" : "ai",
           placeId: trust ? h!.placeId : undefined,
           mapsUrl: trust ? h!.mapsUrl : undefined,

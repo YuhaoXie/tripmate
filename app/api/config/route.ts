@@ -1,4 +1,4 @@
-import { allowUserKeys, hasGoogle, hasSiteKey, MODEL } from "@/lib/server";
+import { allowUserKeys, hasGoogle, hasSiteKey, MODEL, siteProvider } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
@@ -9,5 +9,6 @@ export async function GET() {
     userKeys: allowUserKeys(),
     googleServer: hasGoogle(),
     model: MODEL,
+    provider: siteProvider(),
   });
 }

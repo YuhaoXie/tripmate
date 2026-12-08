@@ -15,6 +15,7 @@ export interface ServerConfig {
   userKeys: boolean;
   googleServer: boolean;
   model: string;
+  provider: "anthropic" | "deepseek" | null;
 }
 
 export function loadDestinations(): Destination[] {

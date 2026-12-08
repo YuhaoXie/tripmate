@@ -31,7 +31,7 @@ export function demoChat(turns: number): ChatTurnResult {
       brief: demoBrief,
     };
   return {
-    reply: "（演示模式）了解了，我来为你整理一份蒙特利尔冬季推荐。配置 Claude API 密钥后，这一步会根据你说的地点联网搜索生成。",
+    reply: "（演示模式）了解了，我来为你整理一份蒙特利尔冬季推荐。配置 API 密钥后，这一步会根据你说的地点联网搜索生成。",
     questions: [],
     ready: true,
     brief: demoBrief,
@@ -83,7 +83,7 @@ export function demoPlan(items: Item[], dates: string[], capHours: number): Plan
   const max = Math.max(0, ...load);
   return {
     verdict: max > capHours * 0.95 ? "有点赶" : max < capHours * 0.5 ? "很轻松" : "刚刚好",
-    summary: "（演示模式）这是一个简单算法排出的示例日程。配置 Claude API 密钥后，会由 AI 综合位置、开放时间和节奏来规划。",
+    summary: "（演示模式）这是一个简单算法排出的示例日程。配置 API 密钥后，会由 AI 综合位置、开放时间和节奏来规划。",
     days: days.filter((d) => d.items.length),
     unplaced,
     warnings: [],

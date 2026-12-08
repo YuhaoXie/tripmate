@@ -35,6 +35,6 @@ export async function POST(req: Request) {
     if (out.ready) out.questions = [];
     return Response.json(out);
   } catch (e) {
-    return Response.json({ error: "claude", message: friendlyError(e) }, { status: 500 });
+    return Response.json({ error: "ai", message: friendlyError(e) }, { status: 500 });
   }
 }

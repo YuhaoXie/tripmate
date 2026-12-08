@@ -5,7 +5,7 @@
 ## 功能
 
 - 任何城市或地区都能查。AI 会追问时间、同行的人、兴趣和节奏，最多两轮。
-- 推荐通过 Claude 联网搜索生成，每个地点都用 Google Places 校准坐标，并附 Google 评分和地图链接。
+- 推荐通过 AI（DeepSeek 或 Claude）联网搜索生成，每个地点都用 Google Places 校准坐标，并附 Google 评分和地图链接。
 - 推荐可以按分类筛选、搜索，也能补充更多（比如“再来点雨天能去的”）。
 - 日程规划会考虑：
   - 开放日期和每周休息日
@@ -24,49 +24,78 @@
 - 每天的行程可以一键打开 Google 地图导航，也可以复制成文字版。
 - 数据只存在浏览器里，可以备份和恢复成 JSON 文件。
 
+## 支持哪些 AI
+
+支持 **DeepSeek** 和 **Claude** 两种，网站根据密钥自动识别：以 `sk-ant-` 开头的是 Claude，其他以 `sk-` 开头的是 DeepSeek。
+
+- DeepSeek 使用它的 Anthropic 兼容接口（`https://api.deepseek.com/anthropic`）和内置联网搜索 `deepseek_web_search`，默认模型 `deepseek-flash`。
+- DeepSeek 不支持强制 JSON 格式，所以网站会把格式要求写进提示词，再自动修补缺失的字段。偶尔可能生成失败，重试一次即可。
+
 ## AI 用谁的额度
 
 网站支持两种方式，访客在“AI 设置”里选择：
 
-1. **网站额度**：用部署者在服务器上配置的 `ANTHROPIC_API_KEY`，费用由部署者承担。可以设置 `ACCESS_CODE`，只有知道访问码的人才能用。
-2. **自己的 API 密钥**：访客填入自己的 Claude API 密钥（`sk-ant-...`），从 https://platform.claude.com/settings/keys 获取。
-   - 密钥只保存在访客自己的浏览器里，每次请求时随请求转发给 Anthropic。
-   - 服务器不保存，也不记录。
-   - 建议在 Claude Console 里给这个密钥设置消费上限。
+1. **网站额度**：使用部署者在服务器上配置的 `DEEPSEEK_API_KEY` 或 `ANTHROPIC_API_KEY`，费用由部署者承担。**强烈建议设置 `ACCESS_CODE`**，只有知道访问口令的人才能使用。
+2. **自己的 API 密钥**：访客填入自己的 DeepSeek 或 Claude 密钥。密钥只保存在访客自己的浏览器里，每次请求时随请求转发，服务器不保存。
 
-> 不支持“登录 Claude 账户、使用 Pro/Max 订阅额度”。Anthropic 不允许第三方网站这样使用个人订阅，只能用 API 密钥。
+> 不支持“登录 Claude 账户、使用订阅额度”，只能用 API 密钥。
 
-服务器上既没有密钥、访客也没填密钥时，网站会进入**演示模式**，显示蒙特利尔的示例数据，方便先看效果。
+服务器和访客都没有密钥时，网站进入**演示模式**，显示蒙特利尔的示例数据。
 
-## 部署（Vercel，约 20 分钟）
+## 部署步骤（不需要用命令行，约 30 分钟）
 
-### 1. Google Cloud（地图、地点、路线）
+### 第 1 步：准备 DeepSeek 密钥
 
-1. 打开 https://console.cloud.google.com ，新建一个项目，并绑定结算账户（Google Maps 每月有免费额度）。
-2. 在“API 和服务 → 库”里启用这三个：
-   - **Maps JavaScript API**
-   - **Places API (New)**
-   - **Routes API**
-3. 在“凭据”里创建**两个** API 密钥：
-   - **浏览器密钥**：应用限制选“HTTP 引荐来源”，填 `https://你的域名/*`，以及本地调试用的 `http://localhost:3000/*`；API 限制只勾 Maps JavaScript API。这个密钥填入 `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`。
-   - **服务器密钥**：API 限制勾 Places API (New) 和 Routes API。这个密钥填入 `GOOGLE_SERVER_API_KEY`。**不要**把它填进任何 `NEXT_PUBLIC_` 变量。
-4. （可选）在“Google Maps 平台 → 地图管理”里新建一个 Map ID（JavaScript、矢量），填入 `NEXT_PUBLIC_GOOGLE_MAP_ID`。不填会使用默认的 `DEMO_MAP_ID`，也能正常显示。
-5. 建议在“结算 → 预算和提醒”里设置一个预算提醒。
+1. 打开 https://platform.deepseek.com ，登录后先在“充值”页面充一点钱（API 按用量扣费）。
+2. 打开“API keys”，点“创建 API key”，复制以 `sk-` 开头的密钥，存到备忘录里。它只显示这一次。
 
-### 2. Anthropic（可选，用于网站额度模式）
+### 第 2 步：Google Cloud（地图、地点、路线）
 
-在 https://platform.claude.com 创建 API 密钥，填入 `ANTHROPIC_API_KEY`，并设置每月消费上限。如果只打算让访客使用自己的密钥，这一步可以不做。
+1. 打开 https://console.cloud.google.com ，新建项目（名称随意，比如 tripmate），按提示绑定信用卡。Google Maps 每月有免费额度。
+2. 左上角菜单 → “API 和服务” → “库”，分别搜索并点“启用”：
+   - Maps JavaScript API
+   - Places API (New)
+   - Routes API
+3. “API 和服务” → “凭据” → “创建凭据” → “API 密钥”，**创建两个**：
+   - **密钥 A（给浏览器）**：点进去编辑，“API 限制”选“限制密钥”，只勾 Maps JavaScript API，保存。网站上线后再回来补“应用限制”（见第 5 步）。
+   - **密钥 B（给服务器）**：“API 限制”只勾 Places API (New) 和 Routes API，保存。
+4. 建议在“结算” → “预算和提醒”里设置一个每月预算提醒，比如 10 美元。
 
-### 3. 部署到 Vercel
+### 第 3 步：把代码放到 GitHub
 
-1. 把这个文件夹推到一个 GitHub 仓库（`.env` 已在 `.gitignore` 里）。
-2. 在 https://vercel.com 选择 “Add New → Project”，导入这个仓库，Framework 会自动识别为 Next.js。
-3. 在 “Environment Variables” 里按 `.env.example` 填写变量，然后点 Deploy。
-4. 部署完成后，把 Vercel 给的域名加进 Google 浏览器密钥的引荐来源列表。
+1. 在 https://github.com 注册或登录，右上角“+” → “New repository”。名称填 `tripmate`，选 **Private**，点“Create repository”。
+2. 在新仓库页面点 “uploading an existing file”。
+3. 解压 `TripMate.zip`，打开 `tripmate` 文件夹，**全选里面的所有文件和文件夹**（`app`、`components`、`lib`、`package.json` 等），拖进网页，然后点 “Commit changes”。
+   - 注意要拖文件夹里面的内容，不要拖 `tripmate` 文件夹本身，否则 Vercel 找不到 `package.json`。
 
-> 生成推荐和规划日程通常需要 1–3 分钟，代码里已设置 `maxDuration = 300`。Vercel 免费版（Hobby）启用 Fluid Compute 后支持 300 秒；如果遇到超时，请检查项目设置里的 Functions → Max Duration。
+### 第 4 步：在 Vercel 部署
 
-### 本地运行
+1. 打开 https://vercel.com ，用 GitHub 账号登录（Hobby 免费版即可）。
+2. 点 “Add New…” → “Project”，找到 `tripmate`，点 “Import”。
+3. 展开 “Environment Variables”，逐个添加：
+
+| Key | Value |
+|---|---|
+| `DEEPSEEK_API_KEY` | 第 1 步的 DeepSeek 密钥 |
+| `ACCESS_CODE` | 自己编一个口令，比如 `montreal2027` |
+| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | 第 2 步的密钥 A |
+| `GOOGLE_SERVER_API_KEY` | 第 2 步的密钥 B |
+
+4. 点 “Deploy”，等 1–2 分钟，会得到一个网址，比如 `https://tripmate-xxx.vercel.app`。
+
+### 第 5 步：给浏览器密钥加域名限制
+
+回到 Google Cloud → 凭据 → 密钥 A → “应用限制”选“网站”，添加 `https://tripmate-xxx.vercel.app/*`（换成你的网址），保存。生效可能需要几分钟。
+
+### 第 6 步：开始使用
+
+打开网址 → 左下角“AI 设置” → 选“网站额度” → 填入 `ACCESS_CODE` 口令 → 保存。然后在首页输入“帮我查查京都有什么好玩的”就可以开始了。
+
+> 以后改了环境变量，需要在 Vercel 的 Deployments 页面点最新一次部署右边的“…” → “Redeploy”才会生效。
+>
+> 生成推荐和规划日程通常需要 1–3 分钟。代码里已设置 `maxDuration = 300`；如果遇到超时，请在 Vercel 项目的 Settings → Functions 里检查最长运行时间。
+
+### 本地运行（可选，需要 Node.js 20+）
 
 ```bash
 npm install
@@ -78,22 +107,24 @@ npm run dev                  # 打开 http://localhost:3000
 
 | 变量 | 说明 |
 |---|---|
-| `ANTHROPIC_API_KEY` | 网站自己的 Claude 密钥（可选） |
-| `CLAUDE_MODEL` | 默认 `claude-sonnet-5-5`；想更省钱可以换成 `claude-haiku-5-5` |
-| `ACCESS_CODE` | 设置后，使用网站额度需要输入这个访问码 |
+| `DEEPSEEK_API_KEY` | 网站自己的 DeepSeek 密钥 |
+| `DEEPSEEK_MODEL` | 默认 `deepseek-flash` |
+| `ANTHROPIC_API_KEY` | 网站自己的 Claude 密钥（两个都填时优先用 Claude） |
+| `CLAUDE_MODEL` | 默认 `claude-sonnet-5-5` |
+| `ACCESS_CODE` | 使用网站额度需要的访问口令 |
 | `ALLOW_USER_KEYS` | 默认 `true`，允许访客使用自己的密钥 |
-| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | 浏览器地图密钥（限制引荐来源） |
+| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | 浏览器地图密钥（限制域名） |
 | `NEXT_PUBLIC_GOOGLE_MAP_ID` | 可选 |
 | `GOOGLE_SERVER_API_KEY` | 服务器端 Places 和 Routes 密钥 |
-| `PLACES_DETAIL_LEVEL` | `pro`（默认，不含评分，更便宜）或 `enterprise`（含 Google 评分） |
+| `PLACES_DETAIL_LEVEL` | `pro`（默认，不含评分）或 `enterprise`（含 Google 评分，更贵） |
 
 ## 大概花多少钱
 
-以下是粗略估算，以官方价格页为准。
+以下是粗略估算，以各家官方价格页为准。
 
-- **生成一个目的地**：Claude 约 8 次网页搜索（每 1000 次 $10，约 $0.08），加上生成内容，用 Sonnet 合计约 $0.2–0.5。另外有 30–60 次 Places 查询，大多在 Google 每月免费额度内。
-- **规划一次日程**：Claude 约 $0.05–0.15，外加每天 1 次到几次 Routes 请求。
-- **地图显示**：Maps JavaScript API 按地图加载次数计费，同样有每月免费额度。
+- **DeepSeek**：按 token 计费，联网搜索本身目前不额外收费，生成一个目的地或规划一次日程通常只要几分钱到几毛钱人民币。
+- **Claude**（如果用）：生成一个目的地约 $0.2–0.5，其中联网搜索每 1000 次 $10。
+- **Google**：每个目的地有 30–60 次 Places 查询，每天的路线需要 1 到几次 Routes 请求，地图按加载次数计费。个人使用一般在每月免费额度内。
 
 ## 代码结构
 
