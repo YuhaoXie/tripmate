@@ -52,9 +52,9 @@ export default function NewTrip(props: { settings: Settings; ready: boolean; onC
     setErr("");
     ctl.current = new AbortController();
     try {
-      const done = await postSSE<{ intro: string; categories: Category[]; items: Item[]; sources: { title: string; url: string }[] }>(
+      const done = await postSSE<{ intro: string; categories: Category[]; items: Item[]; sources: { title: string; url: string }[]; notes?: string }>(
         "/api/recommend",
-        { brief: b },
+        { brief: b, count: 50 },
         props.settings,
         (e) =>
           setGen((g) =>
@@ -73,6 +73,7 @@ export default function NewTrip(props: { settings: Settings; ready: boolean; onC
         categories: done.categories,
         items: done.items,
         sources: done.sources || [],
+        filterNote: done.notes || "",
         chat,
         selection: { ids: [], start: s, end, pace: /轻松/.test(b.pace) ? "easy" : /紧/.test(b.pace) ? "fast" : "mid", mode: /自驾|开车|租车/.test(b.transport) ? "drive" : "transit", extra: "", base: null, optimize: false },
         plan: null,
@@ -149,7 +150,7 @@ export default function NewTrip(props: { settings: Settings; ready: boolean; onC
       {gen && (
         <div className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
           <b><span className="spin" /> {gen.status}</b>
-          <p className="small mute" style={{ margin: 0 }}>联网搜索和整理通常需要 1–3 分钟，请不要关闭页面。</p>
+          <p className="small mute" style={{ margin: 0 }}>联网搜索和整理约 50 个推荐通常需要 2–4 分钟，请不要关闭页面。</p>
           {gen.searches.length > 0 && (
             <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
               {gen.searches.map((q, i) => <li key={i}>搜索：{q}</li>)}

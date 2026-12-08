@@ -50,6 +50,15 @@ export interface Item {
   mapsUrl?: string;
   rating?: number;
   ratingCount?: number;
+  /** Price as shown to the user, e.g. "人均 ¥80–120" or "门票 2,500 日元"; "" if unknown. */
+  priceText?: string;
+  /** Google's price range for the place, e.g. "CA$20–30", when Google has one. */
+  googlePrice?: string;
+  isFood?: boolean;
+  website?: string;
+  bookingUrl?: string;
+  /** Google businessStatus: OPERATIONAL | CLOSED_TEMPORARILY | CLOSED_PERMANENTLY */
+  status?: string;
 }
 
 export interface ChatMessage {
@@ -135,6 +144,8 @@ export interface Destination {
   categories: Category[];
   items: Item[];
   sources: { title: string; url: string }[];
+  /** e.g. "已过滤 3 个已结束的活动" */
+  filterNote?: string;
   chat: ChatMessage[];
   selection: Selection;
   plan: Plan | null;

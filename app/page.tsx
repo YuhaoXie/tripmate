@@ -32,6 +32,12 @@ export default function Home() {
   const dest = list.find((x) => x.id === cur) || null;
   const upsert = (d: Destination) => setList((l) => (l.some((x) => x.id === d.id) ? l.map((x) => (x.id === d.id ? d : x)) : [d, ...l]));
 
+  function remove(x: Destination) {
+    if (!confirm(`删除“${x.title}”？删除后无法恢复（除非你之前备份过）。`)) return;
+    setList((l) => l.filter((y) => y.id !== x.id));
+    if (cur === x.id) setCur(null);
+  }
+
   function exportAll() {
     const blob = new Blob([JSON.stringify(list, null, 1)], { type: "application/json" });
     const a = document.createElement("a");
@@ -64,10 +70,13 @@ export default function Home() {
         <div className="list">
           <div className="small mute" style={{ padding: "4px 10px" }}>我的目的地（{list.length}）</div>
           {list.map((x) => (
-            <button key={x.id} className="dest" aria-current={x.id === cur} onClick={() => { setCur(x.id); setSide(false); }}>
-              <b>{x.title}</b>
-              <span className="small mute">{x.items.length} 个推荐 · 已选 {x.selection.ids.length}{x.plan ? " · 已排日程" : ""}</span>
-            </button>
+            <div key={x.id} className="destRow">
+              <button className="dest" aria-current={x.id === cur} onClick={() => { setCur(x.id); setSide(false); }}>
+                <b>{x.title}</b>
+                <span className="small mute">{x.items.length} 个推荐 · 已选 {x.selection.ids.length}{x.plan ? " · 已排日程" : ""}</span>
+              </button>
+              <button className="destDel" aria-label={`删除 ${x.title}`} title="删除" onClick={() => remove(x)}>✕</button>
+            </div>
           ))}
           {!list.length && <p className="small mute" style={{ padding: "0 10px" }}>还没有保存的目的地。查过的地方会自动保存在这里（只存在这台设备的浏览器里）。</p>}
         </div>

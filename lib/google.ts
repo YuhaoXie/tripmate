@@ -12,14 +12,25 @@ export interface PlaceHit {
   mapsUrl: string;
   rating?: number;
   ratingCount?: number;
+  website?: string;
+  price?: string;
+  priceMid?: number;
+  priceLevel?: number;
+  status?: string;
+}
+
+const LEVEL: Record<string, number> = { PRICE_LEVEL_FREE: 0, PRICE_LEVEL_INEXPENSIVE: 1, PRICE_LEVEL_MODERATE: 2, PRICE_LEVEL_EXPENSIVE: 3, PRICE_LEVEL_VERY_EXPENSIVE: 4 };
+function money(m?: { currencyCode?: string; units?: string }) {
+  return m?.units ? Number(m.units) : undefined;
 }
 
 /** Places API (New) Text Search: one best match near `bias`. */
 export async function searchPlace(query: string, bias?: { lat: number; lng: number }, lang = "zh-CN"): Promise<PlaceHit | null> {
   if (!KEY()) return null;
-  const enterprise = process.env.PLACES_DETAIL_LEVEL === "enterprise";
-  const fields = ["places.id", "places.displayName", "places.formattedAddress", "places.location", "places.googleMapsUri"];
-  if (enterprise) fields.push("places.rating", "places.userRatingCount");
+  // Default "enterprise": adds rating, price range and website (Text Search Enterprise SKU).
+  const enterprise = process.env.PLACES_DETAIL_LEVEL !== "pro";
+  const fields = ["places.id", "places.displayName", "places.formattedAddress", "places.location", "places.googleMapsUri", "places.businessStatus"];
+  if (enterprise) fields.push("places.rating", "places.userRatingCount", "places.websiteUri", "places.priceLevel", "places.priceRange");
   const body: any = { textQuery: query, languageCode: lang, pageSize: 1 };
   if (bias && isFinite(bias.lat) && isFinite(bias.lng) && (bias.lat || bias.lng))
     body.locationBias = { circle: { center: { latitude: bias.lat, longitude: bias.lng }, radius: 50000 } };
@@ -41,6 +52,15 @@ export async function searchPlace(query: string, bias?: { lat: number; lng: numb
     mapsUrl: p.googleMapsUri || "",
     rating: p.rating,
     ratingCount: p.userRatingCount,
+    website: p.websiteUri,
+    status: p.businessStatus,
+    priceLevel: p.priceLevel in LEVEL ? LEVEL[p.priceLevel] : undefined,
+    ...(() => {
+      const a = money(p.priceRange?.startPrice), b = money(p.priceRange?.endPrice);
+      const cur = p.priceRange?.startPrice?.currencyCode || p.priceRange?.endPrice?.currencyCode || "";
+      if (a === undefined && b === undefined) return {};
+      return { price: `${cur} ${a ?? ""}${b !== undefined ? "–" + b : "+"}`.trim(), priceMid: b !== undefined && a !== undefined ? (a + b) / 2 : (a ?? b) };
+    })(),
   };
 }
 

@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { dateRange, dur, hm, md, postSSE, type Settings } from "@/lib/client";
 import { modeLabel } from "@/lib/geo";
+import { isEnded, links, priceLabel, ratingLabel } from "@/lib/display";
 import { buildTimeline, dayPoints, CAPS, type TLDay } from "@/lib/timeline";
 import type { Category, DayRoute, Destination, Item, Plan } from "@/lib/types";
 import type { MapRoute } from "./MapView";
@@ -32,6 +33,7 @@ export default function DestinationView(props: {
   const [busy, setBusy] = useState<string>("");
   const [err, setErr] = useState("");
   const [more, setMore] = useState("");
+  const [showEnded, setShowEnded] = useState(false);
   const [baseQ, setBaseQ] = useState(sel.base?.name || "");
   const ctl = useRef<AbortController | null>(null);
 
@@ -41,8 +43,10 @@ export default function DestinationView(props: {
   const setSel = (patch: Partial<Destination["selection"]>) => set({ selection: { ...sel, ...patch } });
   const toggle = (id: string) => setSel({ ids: sel.ids.includes(id) ? sel.ids.filter((x) => x !== id) : [...sel.ids, id] });
 
+  const endedN = d.items.filter((x) => isEnded(x)).length;
   const shown = d.items.filter(
     (x) =>
+      (showEnded || !isEnded(x) || sel.ids.includes(x.id)) &&
       (cat === "all" || (cat === "sel" ? sel.ids.includes(x.id) : x.category === cat)) &&
       (!q || (x.name + x.localName + x.why + x.area + x.details.what).toLowerCase().includes(q.toLowerCase())),
   );
@@ -164,7 +168,7 @@ export default function DestinationView(props: {
     const f = (p: { lat: number; lng: number }) => `${p.lat},${p.lng}`;
     return `https://www.google.com/maps/dir/?api=1&origin=${f(pts[0])}&destination=${f(pts[pts.length - 1])}&waypoints=${encodeURIComponent(pts.slice(1, -1).slice(0, 9).map(f).join("|"))}&travelmode=${sel.mode === "drive" ? "driving" : "transit"}`;
   }
-  const mapsLink = (x: Item) => x.mapsUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.searchQuery || x.name)}`;
+  const openPdf = (kind: "recs" | "plan") => window.open(`/print?id=${encodeURIComponent(d.id)}&kind=${kind}`, "_blank");
 
   async function copyText() {
     const txt = timeline
@@ -200,6 +204,7 @@ export default function DestinationView(props: {
         .it .meta{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:13px;color:var(--mute)}
         .it dl{margin:6px 0 0;font-size:14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px}
         .it dt{color:var(--mute)}.it dd{margin:0}
+        .lnk{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}.lnk a{min-height:28px;display:inline-flex;align-items:center}
         .tabs{display:none}
         .day{overflow:hidden}
         .dh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:12px 14px;border-left:8px solid var(--dc);background:var(--soft)}
@@ -222,6 +227,8 @@ export default function DestinationView(props: {
           </div>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button className="btn sm" onClick={() => openPdf("recs")}>导出推荐 PDF</button>
+          {d.plan && <button className="btn sm" onClick={() => openPdf("plan")}>导出日程 PDF</button>}
           <button className="btn sm" onClick={() => { if (confirm(`删除“${d.title}”？`)) props.onDelete(); }}>删除</button>
         </div>
       </div>
@@ -244,7 +251,9 @@ export default function DestinationView(props: {
               </button>
             ))}
             <button className="chip" aria-pressed={cat === "sel"} onClick={() => setCat("sel")}>只看已选 {sel.ids.length}</button>
+            {endedN > 0 && <button className="chip" aria-pressed={showEnded} onClick={() => setShowEnded(!showEnded)}>显示已结束的活动 {endedN}</button>}
           </div>
+          {d.filterNote && <span className="small mute">{d.filterNote}。</span>}
           {shown.map((x) => {
             const on = sel.ids.includes(x.id);
             const c = catById[x.category]?.color || "#57606a";
@@ -263,10 +272,16 @@ export default function DestinationView(props: {
                     {x.isDayTrip && <span>单程约 {dur(x.travelHoursFromCenter)}</span>}
                     {(x.availableFrom || x.availableTo) && <span>开放 {x.availableFrom || "…"} 至 {x.availableTo || "…"}</span>}
                     {x.closedWeekdays.length > 0 && <span>周{x.closedWeekdays.map((w) => WDN[w]).join("")}休息</span>}
-                    <span>{x.costPerPerson ? `约 ${x.costPerPerson} ${d.brief.currency}/人` : "免费或很便宜"}</span>
-                    {x.rating && <span>Google {x.rating}★</span>}
+                    {priceLabel(x, d.brief.currency) && <span>{priceLabel(x, d.brief.currency)}</span>}
+                    {x.googlePrice && <span>Google 价位 {x.googlePrice}</span>}
+                    {x.rating ? <span style={{ color: "var(--ink)" }}>{ratingLabel(x)}</span> : null}
                     {x.booking && <span className="badge">需预约</span>}
+                    {isEnded(x) && <span className="badge" style={{ background: "var(--bad)" }}>已结束</span>}
+                    {x.status === "CLOSED_TEMPORARILY" && <span className="badge" style={{ background: "var(--warn)" }}>暂停营业</span>}
                     {x.located === "ai" && <span title="Google 没有找到精确位置，坐标是 AI 估算的">位置为估算</span>}
+                  </div>
+                  <div className="lnk">
+                    {links(x, d.brief.destination).map((l) => <a key={l.label} href={l.url} target="_blank" rel="noreferrer">{l.label}</a>)}
                   </div>
                   <details>
                     <summary className="small mute" style={{ cursor: "pointer", minHeight: 32, display: "flex", alignItems: "center" }}>详细介绍</summary>
@@ -277,7 +292,6 @@ export default function DestinationView(props: {
                           <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>
                         ))}
                     </dl>
-                    <a className="small" href={mapsLink(x)} target="_blank" rel="noreferrer">在 Google 地图打开</a>
                   </details>
                 </div>
               </div>
@@ -366,6 +380,7 @@ export default function DestinationView(props: {
                 onShowDay={(date) => { setDayView(date); if (window.innerWidth <= 980) setTab("map"); }}
                 onCopy={copyText}
                 onReroute={reroute}
+                onPdf={() => openPdf("plan")}
                 cap={CAPS[sel.pace]}
               />
             )}
@@ -388,6 +403,7 @@ function Schedule(props: {
   onShowDay: (date: string) => void;
   onCopy: () => void;
   onReroute: () => void;
+  onPdf: () => void;
 }) {
   const { plan, timeline } = props;
   const used = timeline.filter((t) => t.stops.length);
@@ -421,6 +437,7 @@ function Schedule(props: {
           {plan.tips.map((w, i) => <li key={"t" + i} style={{ color: "var(--ok)" }}>建议：{w}</li>)}
         </ul>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button className="btn sm pri" onClick={props.onPdf}>导出日程 PDF</button>
           <button className="btn sm" onClick={props.onCopy}>复制文字版</button>
           <button className="btn sm" onClick={props.onReroute}>重新计算路线</button>
         </div>

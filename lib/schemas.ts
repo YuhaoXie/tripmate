@@ -63,6 +63,9 @@ export const recommendSchema = obj({
       approxLat: num,
       approxLng: num,
       address: str,
+      priceText: str,
+      website: str,
+      bookingUrl: str,
     }),
   },
 });

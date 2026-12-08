@@ -22,6 +22,8 @@
   - 没排进去的地点和原因
   - 需要预约的清单
 - 每天的行程可以一键打开 Google 地图导航，也可以复制成文字版。
+- 推荐清单和最终日程都可以导出 PDF（含地图、Google 评分、官网/订票/小红书链接）。
+- 已结束的活动、永久停业的地方会被自动过滤。
 - 数据只存在浏览器里，可以备份和恢复成 JSON 文件。
 
 ## 支持哪些 AI
@@ -54,10 +56,11 @@
 1. 打开 https://console.cloud.google.com ，新建项目（名称随意，比如 tripmate），按提示绑定信用卡。Google Maps 每月有免费额度。
 2. 左上角菜单 → “API 和服务” → “库”，分别搜索并点“启用”：
    - Maps JavaScript API
+   - Maps Static API（PDF 里的地图图片用）
    - Places API (New)
    - Routes API
 3. “API 和服务” → “凭据” → “创建凭据” → “API 密钥”，**创建两个**：
-   - **密钥 A（给浏览器）**：点进去编辑，“API 限制”选“限制密钥”，只勾 Maps JavaScript API，保存。网站上线后再回来补“应用限制”（见第 5 步）。
+   - **密钥 A（给浏览器）**：点进去编辑，“API 限制”选“限制密钥”，勾 Maps JavaScript API 和 Maps Static API，保存。网站上线后再回来补“应用限制”（见第 5 步）。
    - **密钥 B（给服务器）**：“API 限制”只勾 Places API (New) 和 Routes API，保存。
 4. 建议在“结算” → “预算和提醒”里设置一个每月预算提醒，比如 10 美元。
 
@@ -116,7 +119,7 @@ npm run dev                  # 打开 http://localhost:3000
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | 浏览器地图密钥（限制域名） |
 | `NEXT_PUBLIC_GOOGLE_MAP_ID` | 可选 |
 | `GOOGLE_SERVER_API_KEY` | 服务器端 Places 和 Routes 密钥 |
-| `PLACES_DETAIL_LEVEL` | `pro`（默认，不含评分）或 `enterprise`（含 Google 评分，更贵） |
+| `PLACES_DETAIL_LEVEL` | `enterprise`（默认，含 Google 评分、价位、官网）或 `pro`（更便宜，不含这些） |
 
 ## 大概花多少钱
 
@@ -124,7 +127,7 @@ npm run dev                  # 打开 http://localhost:3000
 
 - **DeepSeek**：按 token 计费，联网搜索本身目前不额外收费，生成一个目的地或规划一次日程通常只要几分钱到几毛钱人民币。
 - **Claude**（如果用）：生成一个目的地约 $0.2–0.5，其中联网搜索每 1000 次 $10。
-- **Google**：每个目的地有 30–60 次 Places 查询，每天的路线需要 1 到几次 Routes 请求，地图按加载次数计费。个人使用一般在每月免费额度内。
+- **Google**：每个目的地约 50 次 Places 查询（Text Search Enterprise，每月前 1,000 次免费，之后每 1,000 次 35 美元，相当于每个目的地约 1.75 美元）；每天的路线需要 1 到几次 Routes 请求；地图按加载次数计费。个人使用大多在免费额度内。
 
 ## 代码结构
 
