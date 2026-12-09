@@ -43,8 +43,13 @@ def tap(label, exact=False, desc=False, wait=3.0, nth=0):
     return False
 
 
-adb("shell", "am", "start", "-n", "com.yuhaoxie.tripmate/.MainActivity")
-time.sleep(25)
+# Launch and wait until the home screen is really up (a cold emulator can take a while).
+for attempt in range(8):
+    adb("shell", "am", "start", "-n", "com.yuhaoxie.tripmate/.MainActivity")
+    time.sleep(12)
+    if any("查一个新地方" in n[0] for n in nodes()):
+        break
+    log.write(f"home not ready (attempt {attempt + 1})\n")
 shot("1-home")
 tap("查一个新地方")
 shot("2-new")
