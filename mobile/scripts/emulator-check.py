@@ -94,9 +94,14 @@ shot("12-amap-map")
 tap("所有天", wait=8)
 shot("13-amap-routes")
 
+pid = adb("shell", "pidof", "com.yuhaoxie.tripmate").stdout.decode().strip()
 with open(os.path.join(OUT, "logcat.txt"), "wb") as f:
     adb("logcat", "-d", "-b", "crash", out=f)
-    adb("logcat", "-d", "-t", "3000", "-s", "ReactNativeJS:*", "AndroidRuntime:*", "ReactNative:*", "AMapApi:*", "Google Maps Android API:*", out=f)
+    if pid:
+        adb("logcat", "-d", f"--pid={pid}", out=f)
+with open(os.path.join(OUT, "maps.txt"), "wb") as f:
+    adb("logcat", "-d", "-t", "20000", out=f)
+subprocess.run(f"grep -iE 'maps|amap|autonavi|authoriz|api key|apikey|INVALID|gaode' {os.path.join(OUT, 'maps.txt')} | tail -300 > {os.path.join(OUT, 'maps-filtered.txt')}; rm {os.path.join(OUT, 'maps.txt')}", shell=True)
 crash = subprocess.run("grep -E 'FATAL EXCEPTION|AndroidRuntime: |ReactNativeJS.*Error' " + os.path.join(OUT, "logcat.txt") + " | head -40", shell=True, capture_output=True, text=True).stdout
 open(os.path.join(OUT, "crash.txt"), "w").write(crash or "no crash found\n")
 log.close()

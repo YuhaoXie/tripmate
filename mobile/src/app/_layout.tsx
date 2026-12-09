@@ -16,7 +16,7 @@ function AmapConsent() {
         <View style={{ backgroundColor: C.panel, borderRadius: 18, padding: 20, gap: 12 }}>
           <Text style={s.h2}>使用高德地图</Text>
           <Text style={s.body}>
-            检测到你在中国大陆，TripMate 会用高德地图显示地图、搜索国内地点。高德地图 SDK 会按其隐私政策处理设备信息和网络信息（不使用你的定位）。
+            TripMate 将用高德地图显示地图、搜索国内地点（在中国大陆时自动使用）。高德地图 SDK 会按其隐私政策处理设备信息和网络信息（不使用你的定位）。
           </Text>
           <Text style={s.small}>高德地图隐私政策：https://lbs.amap.com/pages/privacy/</Text>
           <View style={{ flexDirection: "row", gap: 10 }}>
