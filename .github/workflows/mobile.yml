@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 60
     env:
       GOOGLE_ANDROID_KEY: ${{ secrets.GOOGLE_ANDROID_KEY }}
-      GOOGLE_STATIC_KEY: ${{ secrets.GOOGLE_STATIC_KEY }}
+      GOOGLE_REST_KEY: ${{ secrets.GOOGLE_REST_KEY }}
       AMAP_ANDROID_KEY: ${{ secrets.AMAP_ANDROID_KEY }}
       AMAP_WEB_KEY: ${{ secrets.AMAP_WEB_KEY }}
       TRIPMATE_DEFAULT_DEEPSEEK_KEY: ${{ secrets.TRIPMATE_DEFAULT_DEEPSEEK_KEY }}

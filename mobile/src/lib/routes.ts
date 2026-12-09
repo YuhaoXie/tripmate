@@ -121,7 +121,7 @@ export async function dayRoute(date: string, points: Pt[], mode: "transit" | "dr
       if (!KEYS.amapWeb) return straightRoute(date, points, mode);
       return await amapDay(date, points, mode);
     }
-    if (!KEYS.google) return straightRoute(date, points, mode);
+    if (!KEYS.googleRest) return straightRoute(date, points, mode);
     return await googleDay(date, points, mode, optimize);
   } catch {
     return straightRoute(date, points, mode);

@@ -30,7 +30,7 @@ export const isMainland = (b: Pick<Brief, "country" | "destination">) =>
 const LEVEL: Record<string, number> = { PRICE_LEVEL_FREE: 0, PRICE_LEVEL_INEXPENSIVE: 1, PRICE_LEVEL_MODERATE: 2, PRICE_LEVEL_EXPENSIVE: 3, PRICE_LEVEL_VERY_EXPENSIVE: 4 };
 
 async function google(query: string, bias?: { lat: number; lng: number }): Promise<PlaceHit | null> {
-  if (!KEYS.google) return null;
+  if (!KEYS.googleRest) return null;
   const fields = [
     "places.id", "places.displayName", "places.formattedAddress", "places.location", "places.googleMapsUri", "places.businessStatus",
     "places.rating", "places.userRatingCount", "places.websiteUri", "places.priceLevel", "places.priceRange",
@@ -132,4 +132,4 @@ export async function searchPlace(query: string, opts: { mainland: boolean; city
   }
 }
 
-export const placesConfigured = (mainland: boolean) => (mainland ? !!KEYS.amapWeb || Platform.OS === "android" : !!KEYS.google);
+export const placesConfigured = (mainland: boolean) => (mainland ? !!KEYS.amapWeb || Platform.OS === "android" : !!KEYS.googleRest);

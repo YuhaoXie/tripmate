@@ -42,7 +42,8 @@ const config: ExpoConfig = {
   ],
   extra: {
     googleKey: env.GOOGLE_ANDROID_KEY || "",
-    googleStaticKey: env.GOOGLE_STATIC_KEY || "",
+    // Places (New) / Routes / Static Maps REST calls. A separate key limited to those APIs; falls back to the Android key.
+    googleRestKey: env.GOOGLE_REST_KEY || "",
     amapWebKey: env.AMAP_WEB_KEY || "",
     hasAmapAndroidKey: env.AMAP_ANDROID_KEY ? "1" : "",
     certSha1: env.TRIPMATE_CERT_SHA1 || "",

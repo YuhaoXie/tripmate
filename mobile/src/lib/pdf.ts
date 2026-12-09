@@ -34,8 +34,8 @@ function staticMap(mainland: boolean, markers: M[], paths: { color: string; pts:
       .join("|");
     return `https://restapi.amap.com/v3/staticmap?size=750*420&scale=2&markers=${encodeURIComponent(mk)}${pa ? `&paths=${encodeURIComponent(pa)}` : ""}&key=${KEYS.amapWeb}`;
   }
-  if (!KEYS.googleStatic) return "";
-  let url = `https://maps.googleapis.com/maps/api/staticmap?size=640x360&scale=2&language=zh-CN&key=${KEYS.googleStatic}`;
+  if (!KEYS.googleRest) return "";
+  let url = `https://maps.googleapis.com/maps/api/staticmap?size=640x360&scale=2&language=zh-CN&key=${KEYS.googleRest}`;
   url += markers.map((m) => `&markers=${encodeURIComponent(`size:${m.label ? "mid" : "small"}|color:0x${hex(m.color)}${m.label ? "|label:" + m.label : ""}|${m.lat.toFixed(5)},${m.lng.toFixed(5)}`)}`).join("");
   for (const p of paths) {
     const step = Math.max(1, Math.ceil(p.pts.length / 100));

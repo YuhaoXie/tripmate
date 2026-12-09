@@ -17,10 +17,10 @@
 | Secret | 用途 | 必需 |
 |---|---|---|
 | `TRIPMATE_KEYSTORE_BASE64` / `TRIPMATE_KEYSTORE_PASSWORD` | App 签名（已配置） | 是 |
-| `GOOGLE_ANDROID_KEY` | Google 地图 SDK + Places API (New) + Routes API，限制为 Android 应用 | 海外目的地需要 |
+| `GOOGLE_ANDROID_KEY` | Google 地图 SDK（Maps SDK for Android），限制为本 App | 海外用户看地图需要 |
+| `GOOGLE_REST_KEY` | Places API (New) + Routes API + Maps Static API，只限这三个 API | 海外目的地的评分、路线、PDF 地图需要 |
 | `AMAP_ANDROID_KEY` | 高德 Android 地图 SDK Key | 国内用户需要 |
 | `AMAP_WEB_KEY` | 高德 Web 服务 Key（国内地点评分/人均、路线、PDF 地图） | 建议 |
-| `GOOGLE_STATIC_KEY` | Google Static Maps（海外 PDF 地图图片） | 可选 |
 | `TRIPMATE_DEFAULT_DEEPSEEK_KEY` | 内置一个 DeepSeek 密钥，朋友装了就能用（APK 里可被提取） | 可选 |
 
 签名证书指纹（申请 Google/高德 Key 时要填）：
