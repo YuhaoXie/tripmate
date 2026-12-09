@@ -32,7 +32,8 @@ module.exports = function withReleaseSigning(config) {
       else c.modResults.push({ type: "property", key, value });
     };
     set("org.gradle.jvmargs", "-Xmx4g -XX:MaxMetaspaceSize=1g");
-    set("reactNativeArchitectures", "arm64-v8a,armeabi-v7a,x86_64");
+    // arm64 covers phones from ~2017 on; x86_64 is for the CI emulator check. (armeabi-v7a would add ~10 min of native build.)
+    set("reactNativeArchitectures", "arm64-v8a,x86_64");
     return c;
   });
 };

@@ -24,7 +24,18 @@ const config: ExpoConfig = {
     ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 180, backgroundColor: "#F6F4EF" }],
     ["react-native-maps", { androidGoogleMapsApiKey: env.GOOGLE_ANDROID_KEY || "" }],
     ["expo-gaode-map", { androidKey: env.AMAP_ANDROID_KEY || "", enableLocation: false }],
-    ["expo-build-properties", { android: { minSdkVersion: 24 } }],
+    [
+      "expo-build-properties",
+      {
+        android: {
+          minSdkVersion: 24,
+          // R8 shrinking breaks the AMap SDK (it references optional classes), so keep release code as-is.
+          enableMinifyInReleaseBuilds: false,
+          enableShrinkResourcesInReleaseBuilds: false,
+          extraProguardRules: "-dontwarn com.amap.**\n-keep class com.amap.** { *; }\n-keep class com.autonavi.** { *; }\n-keep class com.loc.** { *; }",
+        },
+      },
+    ],
     "expo-sharing",
     "@react-native-community/datetimepicker",
     "./plugins/withReleaseSigning",
