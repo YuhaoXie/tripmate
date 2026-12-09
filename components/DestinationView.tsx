@@ -4,6 +4,7 @@ import { Fragment, useMemo, useRef, useState } from "react";
 import { dateRange, dur, hm, md, postSSE, type Settings } from "@/lib/client";
 import { modeLabel } from "@/lib/geo";
 import { isEnded, links, priceLabel, ratingLabel } from "@/lib/display";
+import { openPage } from "@/lib/native";
 import { buildTimeline, dayPoints, CAPS, type TLDay } from "@/lib/timeline";
 import type { Category, DayRoute, Destination, Item, Plan } from "@/lib/types";
 import type { MapRoute } from "./MapView";
@@ -168,7 +169,7 @@ export default function DestinationView(props: {
     const f = (p: { lat: number; lng: number }) => `${p.lat},${p.lng}`;
     return `https://www.google.com/maps/dir/?api=1&origin=${f(pts[0])}&destination=${f(pts[pts.length - 1])}&waypoints=${encodeURIComponent(pts.slice(1, -1).slice(0, 9).map(f).join("|"))}&travelmode=${sel.mode === "drive" ? "driving" : "transit"}`;
   }
-  const openPdf = (kind: "recs" | "plan") => window.open(`/print?id=${encodeURIComponent(d.id)}&kind=${kind}`, "_blank");
+  const openPdf = (kind: "recs" | "plan") => openPage(`/print?id=${encodeURIComponent(d.id)}&kind=${kind}`);
 
   async function copyText() {
     const txt = timeline

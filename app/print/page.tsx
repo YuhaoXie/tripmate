@@ -5,6 +5,7 @@ import { Fragment, useEffect, useState } from "react";
 import { dateRange, dur, hm, loadDestinations, md } from "@/lib/client";
 import { isEnded, links, priceLabel, ratingLabel } from "@/lib/display";
 import { modeLabel } from "@/lib/geo";
+import { nativeApp, printPage } from "@/lib/native";
 import { buildTimeline, type TLDay } from "@/lib/timeline";
 import type { Destination, Item } from "@/lib/types";
 
@@ -268,7 +269,7 @@ export default function PrintPage() {
     if (found) {
       document.title = `${found.title} ${k === "plan" ? "行程" : "推荐清单"}`;
       // Give the map images a moment to load, then open the print dialog once.
-      const t = setTimeout(() => window.print(), 1800);
+      const t = setTimeout(printPage, 1800);
       return () => clearTimeout(t);
     }
   }, []);
@@ -313,8 +314,12 @@ export default function PrintPage() {
         @media print{.bar{display:none}.doc{padding:0;max-width:none}}
       `}</style>
       <div className="bar">
-        <button onClick={() => window.print()}>保存为 PDF</button>
-        <span>在打印窗口里把“目标打印机”选成“另存为 PDF”。手机上：分享 → 打印 → 再分享即可存成 PDF。</span>
+        <button onClick={printPage}>保存为 PDF</button>
+        {typeof window !== "undefined" && nativeApp() ? (
+          <span>在打印窗口顶部把打印机选成“另存为 PDF”，再点 PDF 图标保存。按返回键回到 TripMate。</span>
+        ) : (
+          <span>在打印窗口里把“目标打印机”选成“另存为 PDF”。手机上：分享 → 打印 → 再分享即可存成 PDF。</span>
+        )}
       </div>
       {!d ? (
         <p>找不到这个目的地。请回到 TripMate，在同一个浏览器里重新点“导出 PDF”。</p>

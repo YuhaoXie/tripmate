@@ -5,6 +5,7 @@ import NewTrip from "@/components/NewTrip";
 import SettingsModal, { aiStatus } from "@/components/Settings";
 import { loadDestinations, loadSettings, saveDestinations, saveSettings, type ServerConfig, type Settings } from "@/lib/client";
 import type { Destination } from "@/lib/types";
+import { saveText } from "@/lib/native";
 
 export default function Home() {
   const [list, setList] = useState<Destination[]>([]);
@@ -39,11 +40,7 @@ export default function Home() {
   }
 
   function exportAll() {
-    const blob = new Blob([JSON.stringify(list, null, 1)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "tripmate-backup.json";
-    a.click();
+    saveText("tripmate-backup.json", JSON.stringify(list, null, 1));
   }
   function importAll(f: File) {
     f.text().then((t) => {
