@@ -67,7 +67,7 @@ if not any(n[0] == "日程" for n in nodes()):  # the app closed (e.g. a map cra
 tap("日程", exact=True, wait=2)
 tap("AI 规划日程", wait=6)
 shot("7-plan")
-adb("shell", "input", "swipe", "500", "1600", "500", "400", "400")
+adb("shell", "input", "swipe", "160", "560", "160", "120", "400")
 time.sleep(2)
 shot("8-plan-scrolled")
 tap("导出 PDF", exact=True, wait=2)

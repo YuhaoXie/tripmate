@@ -319,7 +319,7 @@ function DateBtn({ value, onChange, min }: { value: string; onChange: (v: string
   };
   return (
     <View>
-      <Btn title={md(value)} onPress={pick} />
+      <Btn small title={md(value)} onPress={pick} />
       {open && Platform.OS === "ios" ? <DateTimePicker value={date} mode="date" onChange={(_, dt) => (setOpen(false), dt && onChange(ymd(dt)))} /> : null}
     </View>
   );
@@ -413,7 +413,7 @@ function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partia
         <Text style={s.h2}>
           规划日程 <Text style={s.small}>已选 {sel.ids.length} 项{totalCost ? ` · 约 ${Math.round(totalCost)} ${d.brief.currency}/人` : ""}</Text>
         </Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <DateBtn value={sel.start} onChange={(v) => setSel({ start: v, end: sel.end < v ? v : sel.end })} />
           <Text style={s.small}>至</Text>
           <DateBtn value={sel.end} min={sel.start} onChange={(v) => setSel({ end: v })} />
