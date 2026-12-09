@@ -1,0 +1,41 @@
+import type { ExpoConfig } from "expo/config";
+
+// Keys are injected at build time from GitHub Secrets (see .github/workflows/mobile.yml).
+// Google and AMap Android keys are restricted to this app's package + signing certificate.
+const env = process.env;
+
+const config: ExpoConfig = {
+  name: "TripMate",
+  slug: "tripmate",
+  scheme: "tripmate",
+  version: "3.0.0",
+  orientation: "portrait",
+  icon: "./assets/icon.png",
+  userInterfaceStyle: "light",
+  android: {
+    package: "com.yuhaoxie.tripmate",
+    versionCode: 3,
+    adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#E8552D" },
+    permissions: ["INTERNET", "ACCESS_NETWORK_STATE"],
+    blockedPermissions: ["android.permission.RECORD_AUDIO"],
+  },
+  plugins: [
+    "expo-router",
+    ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 180, backgroundColor: "#F6F4EF" }],
+    ["react-native-maps", { androidGoogleMapsApiKey: env.GOOGLE_ANDROID_KEY || "" }],
+    ["expo-gaode-map", { androidKey: env.AMAP_ANDROID_KEY || "", enableLocation: false }],
+    ["expo-build-properties", { android: { minSdkVersion: 24 } }],
+    "expo-sharing",
+    "@react-native-community/datetimepicker",
+    "./plugins/withReleaseSigning",
+  ],
+  extra: {
+    googleKey: env.GOOGLE_ANDROID_KEY || "",
+    googleStaticKey: env.GOOGLE_STATIC_KEY || "",
+    amapWebKey: env.AMAP_WEB_KEY || "",
+    certSha1: env.TRIPMATE_CERT_SHA1 || "",
+    defaultDeepseekKey: env.TRIPMATE_DEFAULT_DEEPSEEK_KEY || "",
+  },
+};
+
+export default config;
