@@ -1,0 +1,46 @@
+// TripMate Android app: a Trusted Web Activity that opens https://tripmateryan.vercel.app full-screen in Chrome.
+// Updates to the website show up in the app automatically; rebuild only to change the icon, name or URL.
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.yuhaoxie.tripmate'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.yuhaoxie.tripmate'
+        minSdk 21
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            // The key is not in the repo: CI writes it from the TRIPMATE_KEYSTORE_BASE64 secret.
+            // It must stay the same for updates to install over the old app, and its fingerprint
+            // is in public/.well-known/assetlinks.json on the website.
+            storeFile file('tripmate.keystore')
+            storePassword System.getenv('TRIPMATE_KEYSTORE_PASSWORD')
+            keyAlias 'tripmate'
+            keyPassword System.getenv('TRIPMATE_KEYSTORE_PASSWORD')
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.yuhaoxie.tripmate",
+      "sha256_cert_fingerprints": ["FF:67:6A:FA:B9:2D:B5:FB:69:1E:08:9C:88:96:6B:E5:BE:E1:47:FA:65:66:5E:46:3E:82:D0:C8:D3:75:91:52"]
+    }
+  }
+]

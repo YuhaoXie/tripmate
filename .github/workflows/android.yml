@@ -1,0 +1,64 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build signed APK
+        working-directory: android
+        shell: bash
+        env:
+          TRIPMATE_KEYSTORE_BASE64: ${{ secrets.TRIPMATE_KEYSTORE_BASE64 }}
+          TRIPMATE_KEYSTORE_PASSWORD: ${{ secrets.TRIPMATE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$TRIPMATE_KEYSTORE_BASE64" ] || [ -z "$TRIPMATE_KEYSTORE_PASSWORD" ]; then
+            echo "Missing repository secrets TRIPMATE_KEYSTORE_BASE64 / TRIPMATE_KEYSTORE_PASSWORD" | tee build.log
+            exit 1
+          fi
+          echo "$TRIPMATE_KEYSTORE_BASE64" | base64 -d > app/tripmate.keystore
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+          rm -f app/tripmate.keystore
+
+      # Publish the APK (and the build log, even on failure) to the "android-build" branch.
+      - name: Publish to android-build branch
+        if: always()
+        shell: bash
+        run: |
+          mkdir out
+          cp android/app/build/outputs/apk/release/*.apk out/TripMate.apk 2>/dev/null || true
+          tail -n 400 android/build.log > out/build.log 2>/dev/null || true
+          echo "${{ job.status }} ${{ github.sha }}" > out/STATUS
+          cd out
+          git init -q -b android-build
+          git add -A
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "APK for ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" android-build
+
+      - name: Create release
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v${{ github.run_number }}
+          name: TripMate Android ${{ github.run_number }}
+          files: android/app/build/outputs/apk/release/TripMate*.apk
+          body: 下载 APK，在安卓手机上安装即可。
