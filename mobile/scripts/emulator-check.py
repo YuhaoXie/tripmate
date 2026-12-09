@@ -62,7 +62,7 @@ for i in range(4):
     adb("shell", "input", "swipe", "160", "560", "160", "160", "500")
     time.sleep(1.5)
 shot("5-selected")
-tap("地图", exact=True, wait=8)
+tap("地图", exact=True, wait=12)
 shot("6-map")
 if not any(n[0] == "日程" for n in nodes()):  # the app closed (e.g. a map crash): reopen the destination
     adb("shell", "am", "start", "-n", "com.yuhaoxie.tripmate/.MainActivity")
@@ -79,6 +79,21 @@ tap("导出 PDF", exact=True, wait=2)
 shot("9-pdf-menu")
 tap("日程", exact=True, wait=8, nth=1) or tap("推荐清单", exact=True, wait=8)
 shot("10-pdf-share")
+# Switch to 高德 in settings and look at the same map.
+adb("shell", "input", "keyevent", "4")  # close the share sheet
+time.sleep(2)
+tap("‹", exact=True, wait=2)
+tap("设置", exact=True, wait=3)
+tap("高德", exact=True, wait=3)
+shot("11-amap-consent")
+tap("同意并继续", wait=3)
+tap("完成", exact=True, wait=2)
+tap("蒙特利尔", exact=True, wait=3)
+tap("地图", exact=True, wait=12)
+shot("12-amap-map")
+tap("所有天", wait=8)
+shot("13-amap-routes")
+
 with open(os.path.join(OUT, "logcat.txt"), "wb") as f:
     adb("logcat", "-d", "-b", "crash", out=f)
     adb("logcat", "-d", "-t", "3000", "-s", "ReactNativeJS:*", "AndroidRuntime:*", "ReactNative:*", "AMapApi:*", "Google Maps Android API:*", out=f)
