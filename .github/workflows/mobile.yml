@@ -3,7 +3,7 @@ name: Build TripMate Android app
 on:
   push:
     branches: [main]
-    paths: ["mobile/**", ".github/workflows/mobile.yml"]
+    paths: ["mobile/**", "!mobile/scripts/**", "!mobile/README.md", ".github/workflows/mobile.yml"]
   workflow_dispatch:
 
 permissions:
@@ -61,30 +61,6 @@ jobs:
         shell: bash
         run: ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/build.log"
 
-      - name: Enable KVM for the emulator
-        if: success()
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: Launch on an emulator and take screenshots
-        if: success()
-        continue-on-error: true
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          disable-animations: true
-          script: |
-            mkdir -p $RUNNER_TEMP/shots
-            adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
-            adb shell am start -n com.yuhaoxie.tripmate/.MainActivity
-            sleep 25
-            adb exec-out screencap -p > $RUNNER_TEMP/shots/1-home.png
-            adb logcat -d -t 400 > $RUNNER_TEMP/shots/logcat.txt || true
-
       # Publish the APK, screenshots and build log (also on failure) to the "android-build" branch.
       - name: Publish to android-build branch
         if: always()
@@ -93,7 +69,6 @@ jobs:
           mkdir out
           cp mobile/android/app/build/outputs/apk/release/app-release.apk out/TripMate.apk 2>/dev/null || true
           tail -n 400 "$RUNNER_TEMP/build.log" > out/build.log 2>/dev/null || true
-          cp -r "$RUNNER_TEMP/shots" out/ 2>/dev/null || true
           echo "${{ job.status }} ${{ github.sha }}" > out/STATUS
           cd out
           git init -q -b android-build
@@ -109,3 +84,4 @@ jobs:
           name: TripMate App ${{ github.run_number }}
           files: out/TripMate.apk
           body: 下载 TripMate.apk，在安卓手机上安装即可。
+

@@ -1,0 +1,55 @@
+name: Check TripMate app on an emulator
+
+# Runs the latest built APK (from the android-build branch) on an emulator, taps through the main
+# screens and saves screenshots + logcat to the android-shots branch.
+on:
+  workflow_run:
+    workflows: ["Build TripMate Android app"]
+    types: [completed]
+  push:
+    branches: [main]
+    paths: ["mobile/scripts/**", ".github/workflows/mobile-check.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  emulator:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the latest APK
+        run: |
+          git fetch --depth 1 origin android-build
+          git show FETCH_HEAD:TripMate.apk > app.apk
+          git show FETCH_HEAD:STATUS
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the app and take screenshots
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -r app.apk
+            python3 mobile/scripts/emulator-check.py "$RUNNER_TEMP/shots"
+      - name: Publish screenshots to android-shots branch
+        if: always()
+        shell: bash
+        run: |
+          mkdir out && cp -r "$RUNNER_TEMP/shots/." out/ 2>/dev/null || true
+          echo "${{ github.sha }}" > out/SHA
+          cd out
+          git init -q -b android-shots
+          git add -A
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "Screenshots for ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" android-shots

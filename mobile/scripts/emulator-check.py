@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""CI smoke test: drive the installed app on an emulator by tapping on-screen text, save screenshots."""
+import os, re, subprocess, sys, time
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else "shots"
+os.makedirs(OUT, exist_ok=True)
+log = open(os.path.join(OUT, "steps.txt"), "w")
+
+
+def adb(*a, out=None):
+    return subprocess.run(["adb", *a], stdout=out or subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+
+
+def shot(name):
+    with open(os.path.join(OUT, f"{name}.png"), "wb") as f:
+        adb("exec-out", "screencap", "-p", out=f)
+    log.write(f"shot {name}\n")
+
+
+def nodes():
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+    xml = adb("shell", "cat", "/sdcard/ui.xml").stdout.decode("utf-8", "ignore")
+    res = []
+    for m in re.finditer(r'<node [^>]*?text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml):
+        t, d, x1, y1, x2, y2 = m.group(1), m.group(2), *map(int, m.groups()[2:])
+        res.append((t, d, (x1 + x2) // 2, (y1 + y2) // 2))
+    return res
+
+
+def tap(label, exact=False, desc=False, wait=3.0, nth=0):
+    for _ in range(3):
+        hits = [n for n in nodes() if ((n[1] if desc else n[0]) == label if exact else label in (n[1] if desc else n[0]))]
+        if len(hits) > nth:
+            _, _, x, y = hits[nth]
+            adb("shell", "input", "tap", str(x), str(y))
+            log.write(f"tap {label!r} at {x},{y}\n")
+            time.sleep(wait)
+            return True
+        time.sleep(2)
+    log.write(f"NOT FOUND {label!r}\n")
+    return False
+
+
+adb("shell", "am", "start", "-n", "com.yuhaoxie.tripmate/.MainActivity")
+time.sleep(25)
+shot("1-home")
+tap("查一个新地方")
+shot("2-new")
+tap("帮我查查京都有什么好玩的", exact=True, wait=4)
+shot("3-questions")
+tap("跳过，直接推荐", wait=6)
+shot("4-recs")
+for i in range(4):
+    tap("选择 ", desc=True, wait=1.0)
+shot("5-selected")
+tap("地图", exact=True, wait=8)
+shot("6-map")
+tap("日程", exact=True, wait=2)
+tap("AI 规划日程", wait=6)
+shot("7-plan")
+adb("shell", "input", "swipe", "500", "1600", "500", "400", "400")
+time.sleep(2)
+shot("8-plan-scrolled")
+with open(os.path.join(OUT, "logcat.txt"), "wb") as f:
+    adb("logcat", "-d", "-t", "1500", out=f)
+crash = subprocess.run("grep -E 'FATAL EXCEPTION|AndroidRuntime: |ReactNativeJS.*Error' " + os.path.join(OUT, "logcat.txt") + " | head -40", shell=True, capture_output=True, text=True).stdout
+open(os.path.join(OUT, "crash.txt"), "w").write(crash or "no crash found\n")
+log.close()
+print(open(os.path.join(OUT, "steps.txt")).read())
+print(crash or "no crash found")
