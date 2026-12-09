@@ -44,6 +44,7 @@ const config: ExpoConfig = {
     googleKey: env.GOOGLE_ANDROID_KEY || "",
     googleStaticKey: env.GOOGLE_STATIC_KEY || "",
     amapWebKey: env.AMAP_WEB_KEY || "",
+    hasAmapAndroidKey: env.AMAP_ANDROID_KEY ? "1" : "",
     certSha1: env.TRIPMATE_CERT_SHA1 || "",
     defaultDeepseekKey: env.TRIPMATE_DEFAULT_DEEPSEEK_KEY || "",
   },

@@ -29,7 +29,9 @@ def nodes():
 
 def tap(label, exact=False, desc=False, wait=3.0, nth=0):
     for _ in range(3):
-        hits = [n for n in nodes() if ((n[1] if desc else n[0]) == label if exact else label in (n[1] if desc else n[0]))]
+        def ok(v):
+            return v == label if exact else (v.startswith(label) if desc else label in v)
+        hits = [n for n in nodes() if ok(n[1] if desc else n[0])]
         if len(hits) > nth:
             _, _, x, y = hits[nth]
             adb("shell", "input", "tap", str(x), str(y))
@@ -51,10 +53,13 @@ shot("3-questions")
 tap("跳过，直接推荐", wait=6)
 shot("4-recs")
 for i in range(4):
-    tap("选择 ", desc=True, wait=1.0)
+    tap("选择 ", desc=True, wait=1.0)  # each tap selects the next unselected item ("取消选择 …" no longer matches)
 shot("5-selected")
 tap("地图", exact=True, wait=8)
 shot("6-map")
+adb("shell", "am", "start", "-n", "com.yuhaoxie.tripmate/.MainActivity")  # in case the map step closed the app
+time.sleep(4)
+shot("6b-after-map")
 tap("日程", exact=True, wait=2)
 tap("AI 规划日程", wait=6)
 shot("7-plan")
@@ -62,7 +67,8 @@ adb("shell", "input", "swipe", "500", "1600", "500", "400", "400")
 time.sleep(2)
 shot("8-plan-scrolled")
 with open(os.path.join(OUT, "logcat.txt"), "wb") as f:
-    adb("logcat", "-d", "-t", "1500", out=f)
+    adb("logcat", "-d", "-b", "crash", out=f)
+    adb("logcat", "-d", "-t", "3000", "-s", "ReactNativeJS:*", "AndroidRuntime:*", "ReactNative:*", "AMapApi:*", "Google Maps Android API:*", out=f)
 crash = subprocess.run("grep -E 'FATAL EXCEPTION|AndroidRuntime: |ReactNativeJS.*Error' " + os.path.join(OUT, "logcat.txt") + " | head -40", shell=True, capture_output=True, text=True).stdout
 open(os.path.join(OUT, "crash.txt"), "w").write(crash or "no crash found\n")
 log.close()

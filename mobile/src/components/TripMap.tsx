@@ -3,6 +3,7 @@ import { MapView as AMapView, Marker as AMarker, Polyline as APolyline } from "e
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import GMapView, { Marker as GMarker, Polyline as GPolyline, PROVIDER_GOOGLE } from "react-native-maps";
+import { KEYS } from "../lib/config";
 import { decodePolyline } from "../lib/geo";
 import type { Base, Category, Item } from "../lib/types";
 import { Btn, s as ks } from "../ui/kit";
@@ -94,6 +95,20 @@ export default function TripMap(p: TripMapProps) {
       </View>
     </View>
   ) : null;
+
+  // Without a key the native map SDKs refuse to start (Google's even crashes the app), so show a notice instead.
+  if ((p.provider === "google" && !KEYS.google) || (p.provider === "amap" && !KEYS.hasAmapAndroid)) {
+    return (
+      <View style={{ flex: 1, padding: 20, gap: 10, justifyContent: "center", backgroundColor: C.soft }}>
+        <Text style={ks.h2}>{p.provider === "amap" ? "高德地图" : "Google 地图"}还没有配置</Text>
+        <Text style={ks.body}>
+          这个安装包打包时没有填{p.provider === "amap" ? "高德地图 Android Key" : "Google Maps Android Key"}，所以暂时不能显示地图。推荐、日程和导出 PDF 都可以正常使用；配置好 Key 重新打包后，地图就会出现。
+        </Text>
+        {p.provider === "google" && KEYS.hasAmapAndroid ? <Text style={ks.small}>也可以在“设置 → 地图”里改用高德地图。</Text> : null}
+        {p.provider === "amap" && KEYS.google ? <Text style={ks.small}>也可以在“设置 → 地图”里改用 Google 地图。</Text> : null}
+      </View>
+    );
+  }
 
   if (p.provider === "amap") {
     return (
