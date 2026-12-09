@@ -267,9 +267,10 @@ export default function PrintPage() {
     setKind(k);
     setD(found);
     if (found) {
-      document.title = `${found.title} ${k === "plan" ? "行程" : "推荐清单"}`;
+      const title = `${found.title} ${k === "plan" ? "行程" : "推荐清单"}`;
+      document.title = title;
       // Give the map images a moment to load, then open the print dialog once.
-      const t = setTimeout(printPage, 1800);
+      const t = setTimeout(() => printPage(title), 1800);
       return () => clearTimeout(t);
     }
   }, []);
@@ -314,7 +315,7 @@ export default function PrintPage() {
         @media print{.bar{display:none}.doc{padding:0;max-width:none}}
       `}</style>
       <div className="bar">
-        <button onClick={printPage}>保存为 PDF</button>
+        <button onClick={() => printPage(d ? `${d.title} ${kind === "plan" ? "行程" : "推荐清单"}` : undefined)}>保存为 PDF</button>
         {typeof window !== "undefined" && nativeApp() ? (
           <span>在打印窗口顶部把打印机选成“另存为 PDF”，再点 PDF 图标保存。按返回键回到 TripMate。</span>
         ) : (

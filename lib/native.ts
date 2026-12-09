@@ -5,9 +5,10 @@ type Bridge = { print: (title: string) => void; saveFile: (name: string, text: s
 export const nativeApp = (): Bridge | null =>
   typeof window !== "undefined" && (window as any).TripMateAndroid ? ((window as any).TripMateAndroid as Bridge) : null;
 
-export function printPage() {
+export function printPage(title?: string) {
   const n = nativeApp();
-  if (n) n.print(document.title || "TripMate");
+  if (title) document.title = title;
+  if (n) n.print(title || document.title || "TripMate");
   else window.print();
 }
 
