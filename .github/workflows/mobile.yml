@@ -74,6 +74,8 @@ jobs:
           cp mobile/android/app/build/outputs/apk/release/app-release.apk out/TripMate.apk 2>/dev/null || true
           tail -n 400 "$RUNNER_TEMP/build.log" > out/build.log 2>/dev/null || true
           echo "${{ job.status }} ${{ github.sha }}" > out/STATUS
+          # This branch only holds build output: tell Vercel not to deploy it.
+          echo '{"git":{"deploymentEnabled":false}}' > out/vercel.json
           cd out
           git init -q -b android-build
           git add -A

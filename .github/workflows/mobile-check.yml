@@ -48,6 +48,8 @@ jobs:
         run: |
           mkdir out && cp -r "$RUNNER_TEMP/shots/." out/ 2>/dev/null || true
           echo "${{ github.sha }}" > out/SHA
+          # This branch only holds build output: tell Vercel not to deploy it.
+          echo '{"git":{"deploymentEnabled":false}}' > out/vercel.json
           cd out
           git init -q -b android-shots
           git add -A
