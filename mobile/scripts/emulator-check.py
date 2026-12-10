@@ -122,7 +122,7 @@ log.write("now screen texts: " + " | ".join(t for t in texts if t)[:600] + "\n")
 shot("20-now-questions")
 if any("定位超时" in t or "没有定位权限" in t for t in texts):
     # No GPS on this emulator: use the "type where you are" fallback, as a user indoors would.
-    hits = [n for n in nodes() if "输入你在哪里" in n[0]]
+    hits = [n for n in nodes() if n[0].startswith("输入你在哪里") or n[0].startswith("不对？")]
     log.write(f"typing a place, field hits: {hits[:1]}\n")
     if hits:
         adb("shell", "input", "tap", str(hits[0][2]), str(hits[0][3]))
