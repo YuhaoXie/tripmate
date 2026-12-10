@@ -101,11 +101,24 @@ for _ in range(3):
         break
     adb("shell", "input", "keyevent", "4")
     time.sleep(2)
+adb("shell", "cmd", "location", "set-location-enabled", "true")
+adb("shell", "settings", "put", "secure", "location_mode", "3")
 adb("emu", "geo", "fix", "-73.5772", "45.5048")  # put the emulator in downtown Montreal
 time.sleep(2)
 tap("现在去哪玩", wait=4)
 tap("While using the app", wait=2) or tap("仅在使用该应用时允许", wait=2)
 time.sleep(8)
+time.sleep(10)
+if not any("·" in n[0] or "Montr" in n[0] for n in nodes()) and any("定位" in n[0] for n in nodes()):
+    # No GPS fix on the emulator: type a place instead (the fallback a user would use indoors).
+    log.write("no GPS fix, typing a place\n")
+    hits = [n for n in nodes() if "输入你在哪里" in n[0]]
+    if hits:
+        adb("shell", "input", "tap", str(hits[0][2]), str(hits[0][3]))
+        time.sleep(1)
+        adb("shell", "input", "text", "Place%sdes%sArts%sMontreal")
+        time.sleep(1)
+        tap("确定", exact=True, wait=6)
 shot("20-now-questions")
 for _ in range(3):
     adb("shell", "input", "swipe", "160", "560", "160", "120", "400")
