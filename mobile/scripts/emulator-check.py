@@ -43,6 +43,14 @@ def tap(label, exact=False, desc=False, wait=3.0, nth=0):
     return False
 
 
+# Location for the "现在去哪玩" mode: enable it, grant the permission, give the emulator a GPS fix (Montreal).
+adb("shell", "cmd", "location", "set-location-enabled", "true")
+adb("shell", "pm", "grant", "com.yuhaoxie.tripmate", "android.permission.ACCESS_FINE_LOCATION")
+adb("shell", "pm", "grant", "com.yuhaoxie.tripmate", "android.permission.ACCESS_COARSE_LOCATION")
+for _ in range(3):
+    adb("emu", "geo", "fix", "-73.5772", "45.5048")
+    time.sleep(1)
+
 # Launch and wait until the home screen is really up (a cold emulator can take a while).
 for attempt in range(8):
     adb("shell", "am", "start", "-n", "com.yuhaoxie.tripmate/.MainActivity")
@@ -96,34 +104,26 @@ shot("13-amap-routes")
 
 pid = adb("shell", "pidof", "com.yuhaoxie.tripmate").stdout.decode().strip()
 # P 人模式: "现在去哪玩" from the home screen.
-for _ in range(3):
+for _ in range(4):
     if any("现在去哪玩" in n[0] for n in nodes()):
         break
     adb("shell", "input", "keyevent", "4")
     time.sleep(2)
-adb("shell", "cmd", "location", "set-location-enabled", "true")
-adb("shell", "settings", "put", "secure", "location_mode", "3")
-adb("emu", "geo", "fix", "-73.5772", "45.5048")  # put the emulator in downtown Montreal
-time.sleep(2)
-tap("现在去哪玩", wait=4)
-tap("While using the app", wait=2) or tap("仅在使用该应用时允许", wait=2)
-time.sleep(8)
-time.sleep(10)
-if not any("·" in n[0] or "Montr" in n[0] for n in nodes()) and any("定位" in n[0] for n in nodes()):
-    # No GPS fix on the emulator: type a place instead (the fallback a user would use indoors).
-    log.write("no GPS fix, typing a place\n")
-    hits = [n for n in nodes() if "输入你在哪里" in n[0]]
-    if hits:
-        adb("shell", "input", "tap", str(hits[0][2]), str(hits[0][3]))
-        time.sleep(1)
-        adb("shell", "input", "text", "Place%sdes%sArts%sMontreal")
-        time.sleep(1)
-        tap("确定", exact=True, wait=6)
+adb("emu", "geo", "fix", "-73.5772", "45.5048")
+tap("现在去哪玩", wait=3)
+tap("While using the app", wait=2)
+for i in range(6):
+    adb("emu", "geo", "fix", "-73.5772", "45.5048")
+    time.sleep(4)
+    texts = [n[0] for n in nodes()]
+    if not any("正在定位" in t for t in texts):
+        break
+log.write("now screen texts: " + " | ".join(t for t in texts if t)[:600] + "\n")
 shot("20-now-questions")
 for _ in range(3):
     adb("shell", "input", "swipe", "160", "560", "160", "120", "400")
     time.sleep(1)
-tap("给我一条路线", wait=12)
+tap("给我一条路线", wait=15)
 shot("21-now-route")
 tap("换一个", exact=True, wait=2)
 shot("22-now-swap")
