@@ -19,9 +19,11 @@ export interface Here {
 export async function locate(): Promise<Here> {
   const perm = await Location.requestForegroundPermissionsAsync();
   if (perm.status !== "granted") throw new Error("没有定位权限。可以在系统设置里允许 TripMate 使用位置，或者直接输入你在哪里。");
-  const pos =
-    (await Location.getLastKnownPositionAsync({ maxAge: 5 * 60 * 1000, requiredAccuracy: 300 })) ||
-    (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+  const timeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+  let pos: Location.LocationObject | null = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000, requiredAccuracy: 500 }).catch(() => null);
+  if (!pos) pos = await timeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), 15000).catch(() => null);
+  if (!pos) pos = await Location.getLastKnownPositionAsync().catch(() => null);
+  if (!pos) throw new Error("定位超时（可能在室内或没开定位服务）。可以直接输入你在哪里。");
   const { latitude: gpsLat, longitude: gpsLng } = pos.coords;
   const mainland = inMainland(gpsLat, gpsLng);
   const m = toMapCoords(gpsLat, gpsLng);

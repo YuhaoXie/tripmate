@@ -101,10 +101,15 @@ for _ in range(3):
         break
     adb("shell", "input", "keyevent", "4")
     time.sleep(2)
+adb("emu", "geo", "fix", "-73.5772", "45.5048")  # put the emulator in downtown Montreal
+time.sleep(2)
 tap("现在去哪玩", wait=4)
 tap("While using the app", wait=2) or tap("仅在使用该应用时允许", wait=2)
 time.sleep(8)
 shot("20-now-questions")
+for _ in range(3):
+    adb("shell", "input", "swipe", "160", "560", "160", "120", "400")
+    time.sleep(1)
 tap("给我一条路线", wait=12)
 shot("21-now-route")
 tap("换一个", exact=True, wait=2)
