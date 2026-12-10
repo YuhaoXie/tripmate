@@ -37,7 +37,7 @@ export const chatSchema = obj({
   brief: briefSchema,
 });
 
-export const recommendSchema = obj({
+export const recommendSchema: any = obj({
   intro: str,
   categories: { type: "array", items: obj({ id: str, name: str }) },
   items: {
@@ -84,5 +84,16 @@ export const planSchema = obj({
   },
   unplaced: { type: "array", items: obj({ id: str, reason: str }) },
   warnings: strArr,
+  tips: strArr,
+});
+
+/** "Now" mode: a short outing from where the user is, plus a few alternatives to swap in. */
+export const nowSchema = obj({
+  title: str,
+  intro: str,
+  summary: str,
+  categories: recommendSchema.properties.categories,
+  items: recommendSchema.properties.items,
+  route: { type: "array", items: obj({ id: str, start: str, end: str, note: str }) },
   tips: strArr,
 });

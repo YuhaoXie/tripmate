@@ -138,10 +138,27 @@ export interface Selection {
   extra: string;
   base: Base | null;
   optimize: boolean;
+  /** "Now" outings start from where you are and do not return there. */
+  noReturn?: boolean;
+}
+
+export interface NowInfo {
+  /** e.g. "2–3 小时" */
+  duration: string;
+  wants: string[];
+  who: string;
+  move: "walk" | "transit" | "drive";
+  budget: string;
+  extra: string;
+  weather: string;
+  startLabel: string;
 }
 
 export interface Destination {
   id: string;
+  /** "trip" = planned ahead (J 人模式); "now" = what to do right now nearby (P 人模式). */
+  kind?: "trip" | "now";
+  now?: NowInfo;
   title: string;
   brief: Brief;
   intro: string;

@@ -124,7 +124,7 @@ ${notes.slice(0, 70000)}
 - intro：两三句话的总体介绍。`;
 }
 
-const hostOf = (u: string) => {
+export const hostOf = (u: string) => {
   try {
     return new URL(u).hostname.replace(/^www\./, "");
   } catch {
@@ -228,11 +228,31 @@ export async function recommend(
   const dropped = raw.length - live.length;
 
   onProgress({ status: mainland ? "正在用高德地图定位并读取评分…" : "正在用 Google 地图定位并读取评分…" });
-  const center = { lat: brief.centerLat, lng: brief.centerLng };
+  const { items, closed } = await locateItems(live.slice(0, 60), brief, { center: { lat: brief.centerLat, lng: brief.centerLng }, knownHosts, onProgress });
+
+  const catIds = new Set(categories.map((c) => c.id));
+  const cats: Category[] = categories.filter((c) => items.some((x) => x.category === c.id)).map((c, i) => ({ ...c, color: PALETTE[i % PALETTE.length] }));
+  if (items.some((x) => !catIds.has(x.category))) cats.push({ id: "other", name: "其他", color: PALETTE[cats.length % PALETTE.length] });
+  items.forEach((x) => {
+    if (!catIds.has(x.category)) x.category = "other";
+  });
+  const notes = [dropped ? `已过滤 ${dropped} 个已结束或不在行程日期内的活动` : "", closed ? `${closed} 个已永久停业的地方` : ""].filter(Boolean).join("，");
+  return { intro, categories: cats, items, sources, notes };
+}
+
+/** Pin AI-suggested places with Google / 高德 and turn them into Items (rating, price, website...). */
+export async function locateItems(
+  list: any[],
+  brief: Brief,
+  o: { center: { lat: number; lng: number }; knownHosts: Set<string>; onProgress?: Progress; maxKm?: number },
+): Promise<{ items: Item[]; closed: number }> {
+  const mainland = isMainland(brief);
+  const center = o.center;
+  const knownHosts = o.knownHosts;
+  const onProgress = o.onProgress || (() => {});
   const prefix = Date.now().toString(36);
   const items: Item[] = [];
   let closed = 0;
-  const list = live.slice(0, 60);
   const batch = mainland ? 3 : 8; // AMap's free tier allows only a few requests per second
   for (let i = 0; i < list.length; i += batch) {
     const chunk = list.slice(i, i + batch);
@@ -248,7 +268,7 @@ export async function recommend(
     chunk.forEach((x, j) => {
       const h = hits[j];
       const approx = { lat: Number(x.approxLat), lng: Number(x.approxLng) };
-      const trust = !!h && (!approx.lat || km(approx, h) < (x.isDayTrip ? 150 : 60));
+      const trust = !!h && (!approx.lat || km(approx, h) < (x.isDayTrip ? 150 : 60)) && (!o.maxKm || km(center, h) < o.maxKm);
       if (trust && h!.status === "CLOSED_PERMANENTLY") {
         closed++;
         return;
@@ -300,14 +320,7 @@ export async function recommend(
     onProgress({ status: `正在定位：${Math.min(i + batch, list.length)}/${list.length}` });
   }
 
-  const catIds = new Set(categories.map((c) => c.id));
-  const cats: Category[] = categories.filter((c) => items.some((x) => x.category === c.id)).map((c, i) => ({ ...c, color: PALETTE[i % PALETTE.length] }));
-  if (items.some((x) => !catIds.has(x.category))) cats.push({ id: "other", name: "其他", color: PALETTE[cats.length % PALETTE.length] });
-  items.forEach((x) => {
-    if (!catIds.has(x.category)) x.category = "other";
-  });
-  const notes = [dropped ? `已过滤 ${dropped} 个已结束或不在行程日期内的活动` : "", closed ? `${closed} 个已永久停业的地方` : ""].filter(Boolean).join("，");
-  return { intro, categories: cats, items, sources, notes };
+  return { items, closed };
 }
 
 // ---------------------------------------------------------------- itinerary
@@ -378,9 +391,9 @@ ${JSON.stringify(list)}
   } as Plan;
 }
 
-export async function planRoutes(plan: Plan, items: Item[], base: Base | null, mode: "transit" | "drive", optimize: boolean, brief: Brief): Promise<Record<string, DayRoute>> {
+export async function planRoutes(plan: Plan, items: Item[], base: Base | null, mode: "transit" | "drive", optimize: boolean, brief: Brief, noReturn = false): Promise<Record<string, DayRoute>> {
   const byId = Object.fromEntries(items.map((x) => [x.id, x]));
-  const days = dayPoints(plan, byId, base).filter((p) => p.points.length > 1);
+  const days = dayPoints(plan, byId, base, noReturn).filter((p) => p.points.length > 1);
   const mainland = isMainland(brief);
   const out: Record<string, DayRoute> = {};
   for (const d of days) {

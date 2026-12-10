@@ -144,7 +144,7 @@ export async function planHtml(d: Destination) {
   const plan = d.plan!;
   const sel = d.selection;
   const byId = Object.fromEntries(d.items.map((x) => [x.id, x]));
-  const tl: TLDay[] = buildTimeline(plan, byId, d.routes || {}, sel.base, sel.pace, sel.mode).filter((t) => t.stops.length);
+  const tl: TLDay[] = buildTimeline(plan, byId, d.routes || {}, sel.base, sel.pace, sel.mode, sel.noReturn).filter((t) => t.stops.length);
   const chosen = sel.ids.map((id) => byId[id]).filter(Boolean);
   const booking = chosen.filter((x) => x.booking || x.bookingUrl);
   const cost = chosen.reduce((s, x) => s + (x.costPerPerson || 0), 0);

@@ -28,16 +28,30 @@ export default function Home() {
       <FlatList
         data={list}
         keyExtractor={(x) => x.id}
-        contentContainerStyle={{ padding: 18, paddingBottom: 120 + ins.bottom, gap: 10 }}
+        contentContainerStyle={{ padding: 18, paddingBottom: 40 + ins.bottom, gap: 10 }}
         ListHeaderComponent={
-          <Text style={[s.small, { marginBottom: 4 }]}>
-            我的目的地（{list.length}）· 地图：{mapProvider === "amap" ? "高德" : "Google"}
-          </Text>
+          <View style={{ gap: 10, marginBottom: 6 }}>
+            <Pressable onPress={() => router.push("/now")} accessibilityRole="button">
+              <Card style={{ backgroundColor: C.accent, borderColor: C.accent, gap: 4 }}>
+                <Text style={[s.h2, { color: "#fff" }]}>📍 现在去哪玩</Text>
+                <Text style={[s.body, { color: "#fff" }]}>到了不知道玩什么？根据你现在的位置、时间和天气，马上给一条几小时的路线。</Text>
+              </Card>
+            </Pressable>
+            <Pressable onPress={() => router.push("/new")} accessibilityRole="button">
+              <Card style={{ gap: 4 }}>
+                <Text style={s.h2}>🧳 规划一次旅行</Text>
+                <Text style={s.body}>出发前慢慢规划：说一个地方，AI 推荐约 50 个去处，挑好后排出每天的行程和路线。</Text>
+              </Card>
+            </Pressable>
+            <Text style={[s.small, { marginTop: 8 }]}>
+              我的行程（{list.length}）· 地图：{mapProvider === "amap" ? "高德" : "Google"}
+            </Text>
+          </View>
         }
         ListEmptyComponent={
           ready ? (
             <Card>
-              <Text style={s.body}>还没有目的地。点下面的按钮，说一句“帮我查查京都有什么好玩的”就能开始。</Text>
+              <Text style={s.body}>还没有保存的行程。用上面两个入口开始吧。</Text>
             </Card>
           ) : undefined
         }
@@ -47,8 +61,9 @@ export default function Home() {
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={s.h2}>{x.title}</Text>
                 <Text style={s.small}>
-                  {x.items.length} 个推荐 · 已选 {x.selection.ids.length}
-                  {x.plan ? " · 已排日程" : ""}
+                  {x.kind === "now"
+                    ? `现在玩 · ${new Date(x.createdAt).toLocaleDateString("zh-CN")} · ${x.selection.ids.length} 站`
+                    : `旅行规划 · ${x.items.length} 个推荐 · 已选 ${x.selection.ids.length}${x.plan ? " · 已排日程" : ""}`}
                 </Text>
               </View>
               <Pressable accessibilityLabel={`删除 ${x.title}`} hitSlop={10} onPress={() => del(x.id, x.title)} style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}>
@@ -58,9 +73,6 @@ export default function Home() {
           </Pressable>
         )}
       />
-      <View style={{ position: "absolute", left: 18, right: 18, bottom: 18 + ins.bottom }}>
-        <Btn title="＋ 查一个新地方" kind="acc" onPress={() => router.push("/new")} />
-      </View>
     </View>
   );
 }

@@ -3,7 +3,7 @@ import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/d
 import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
 import { memo, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Linking, Platform, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Linking, Modal, Platform, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import TripMap, { type MapRoute } from "../../components/TripMap";
 import { makeSignal } from "../../lib/ai";
@@ -11,6 +11,8 @@ import { modeLabel } from "../../lib/geo";
 import { isEnded, linksFor, openLink, priceLabel, ratingLabel } from "../../lib/links";
 import { exportPdf, planHtml, recsHtml } from "../../lib/pdf";
 import { makePlan, planRoutes, recommend } from "../../lib/pipeline";
+import { swapStop } from "../../lib/now";
+import { km } from "../../lib/geo";
 import { isMainland, searchPlace } from "../../lib/places";
 import { buildTimeline, CAPS, type TLDay } from "../../lib/timeline";
 import type { Brief, Category, Destination, Item } from "../../lib/types";
@@ -28,7 +30,8 @@ export default function Trip() {
   const { list, upsert, remove, mapProvider } = useApp();
   const d = list.find((x) => x.id === id);
   const ins = useSafeAreaInsets();
-  const [tab, setTab] = useState<"list" | "map" | "plan">("list");
+  const isNow = list.find((x) => x.id === id)?.kind === "now";
+  const [tab, setTab] = useState<"list" | "map" | "plan">(isNow ? "plan" : "list");
   const [focus, setFocus] = useState<string | null>(null);
   const [dayView, setDayView] = useState("all");
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -77,7 +80,11 @@ export default function Trip() {
               { text: "删除", style: "destructive", onPress: () => { remove(d.id); router.back(); } },
             ])} />
         </View>
-        <Seg value={tab} options={[["list", `推荐 · 已选 ${d.selection.ids.length}`], ["map", "地图"], ["plan", "日程"]]} onChange={setTab} />
+        <Seg
+          value={tab}
+          options={isNow ? [["plan", "路线"], ["map", "地图"], ["list", `全部地点 ${d.items.length}`]] : [["list", `推荐 · 已选 ${d.selection.ids.length}`], ["map", "地图"], ["plan", "日程"]]}
+          onChange={setTab}
+        />
       </View>
       <View style={{ flex: 1, marginTop: 8 }}>
         {tab === "list" && <Recs d={d} set={set} toggle={toggle} onShow={(iid) => { setFocus(iid); setTab("map"); }} />}
@@ -272,7 +279,7 @@ function Recs({ d, set, toggle, onShow }: { d: Destination; set: (p: Partial<Des
 function useTimeline(d: Destination) {
   const byId = useMemo(() => Object.fromEntries(d.items.map((x) => [x.id, x])), [d.items]);
   const sel = d.selection;
-  const timeline = useMemo(() => (d.plan ? buildTimeline(d.plan, byId, d.routes || {}, sel.base, sel.pace, sel.mode) : []), [d.plan, byId, d.routes, sel.base, sel.pace, sel.mode]);
+  const timeline = useMemo(() => (d.plan ? buildTimeline(d.plan, byId, d.routes || {}, sel.base, sel.pace, sel.mode, sel.noReturn) : []), [d.plan, byId, d.routes, sel.base, sel.pace, sel.mode, sel.noReturn]);
   return { byId, timeline };
 }
 
@@ -298,6 +305,7 @@ function MapTab(p: { d: Destination; provider: "google" | "amap"; focus: string 
         selected={d.selection.ids}
         routes={routes}
         base={d.selection.base}
+        baseLabel={d.selection.noReturn ? "我" : "住"}
         focusId={p.focus}
         center={{ lat: d.brief.centerLat, lng: d.brief.centerLng }}
         onToggle={p.toggle}
@@ -351,7 +359,7 @@ function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partia
         onProgress: (e) => setBusy(e.chars ? `AI 正在规划…已写出 ${e.chars} 字` : e.status || "AI 正在规划…"),
       });
       setBusy("正在计算真实路线…");
-      const routes = await planRoutes(p, d.items, sel.base, sel.mode, sel.optimize, d.brief).catch(() => ({}));
+      const routes = await planRoutes(p, d.items, sel.base, sel.mode, sel.optimize, d.brief, sel.noReturn).catch(() => ({}));
       set({ plan: p, routes });
     } catch (e: any) {
       if (e.status !== -1) setErr(e.message || String(e));
@@ -363,7 +371,7 @@ function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partia
     if (!d.plan) return;
     setBusy("正在计算真实路线…");
     try {
-      set({ routes: await planRoutes(d.plan, d.items, sel.base, sel.mode, sel.optimize, d.brief) });
+      set({ routes: await planRoutes(d.plan, d.items, sel.base, sel.mode, sel.optimize, d.brief, sel.noReturn) });
     } finally {
       setBusy("");
     }
@@ -392,6 +400,31 @@ function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partia
     const f = (x: { lat: number; lng: number }) => `${x.lat},${x.lng}`;
     return `https://www.google.com/maps/dir/?api=1&origin=${f(a)}&destination=${f(b)}&waypoints=${encodeURIComponent(pts.slice(1, -1).slice(0, 9).map(f).join("|"))}&travelmode=${sel.mode === "drive" ? "driving" : "transit"}`;
   }
+  // Android alerts show at most 3 buttons, so alternatives are offered in a small sheet instead.
+  const [swapFor, setSwapFor] = useState<string | null>(null);
+  const alts = (fromId: string) => {
+    const from = byId[fromId];
+    return d.items
+      .filter((x) => !sel.ids.includes(x.id))
+      .sort((a, b) => (a.isFood === from?.isFood ? 0 : 1) - (b.isFood === from?.isFood ? 0 : 1) || km(from || a, a) - km(from || b, b))
+      .slice(0, 5);
+  };
+  function swap(fromId: string) {
+    if (!alts(fromId).length) return Alert.alert("没有备选了", "可以点“再来一套”重新生成。");
+    setSwapFor(fromId);
+  }
+  async function doSwap(toId: string) {
+    const fromId = swapFor;
+    setSwapFor(null);
+    if (!fromId) return;
+    setBusy("正在重新计算路线…");
+    try {
+      set(await swapStop(d, fromId, toId));
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function copyText() {
     const txt = timeline
       .filter((t) => t.stops.length)
@@ -409,6 +442,21 @@ function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partia
 
   return (
     <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 + ins.bottom, gap: 12 }} keyboardShouldPersistTaps="handled">
+      {d.kind === "now" ? (
+        <Card style={{ gap: 8 }}>
+          <Text style={s.h2}>{d.plan?.days[0]?.title || "现在出发"}</Text>
+          {d.intro ? <Text style={s.body}>{d.intro}</Text> : null}
+          <Text style={s.small}>
+            {md(sel.start)} · {d.now?.startLabel || ""}出发 · {d.now?.duration || ""} · {d.now?.move === "drive" ? "开车/打车" : d.now?.move === "walk" ? "步行" : "公共交通"}
+          </Text>
+          {d.now?.weather ? <Text style={s.small}>🌤 {d.now.weather}</Text> : null}
+          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+            {timeline[0] && navUrl(timeline[0]) ? <Btn small kind="pri" title={mainland ? "高德导航整条路线" : "Google 导航整条路线"} onPress={() => Linking.openURL(navUrl(timeline[0]))} /> : null}
+            <Btn small title="再来一套" onPress={() => router.push("/now")} />
+          </View>
+          {busy ? <Text style={s.small}>{busy}</Text> : null}
+        </Card>
+      ) : (
       <Card style={{ gap: 12 }}>
         <Text style={s.h2}>
           规划日程 <Text style={s.small}>已选 {sel.ids.length} 项{totalCost ? ` · 约 ${Math.round(totalCost)} ${d.brief.currency}/人` : ""}</Text>
@@ -445,16 +493,21 @@ function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partia
         {!sel.ids.length ? <Text style={s.small}>先在“推荐”里勾选想去的地方。</Text> : null}
         {err ? <Text style={{ color: C.bad }}>{err}</Text> : null}
       </Card>
+      )}
 
       {d.plan ? (
         <>
           <Card style={{ gap: 10 }}>
+            {d.kind === "now" ? (
+              <Text style={s.small}>路上合计 {dur(travel)}{estimated ? "（部分路程为估算）" : ""}</Text>
+            ) : (
             <View style={{ flexDirection: "row", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
               <Text style={{ fontSize: 32, fontWeight: "800", color: VERDICT[d.plan.verdict] || C.ink }}>{d.plan.verdict}</Text>
               <Text style={s.small}>{used.length} 天有安排 · 路上合计 {dur(travel)}{estimated ? "（部分路程为估算）" : ""}</Text>
             </View>
+            )}
             <Text style={s.body}>{d.plan.summary}</Text>
-            {used.map((t) => (
+            {d.kind !== "now" && used.map((t) => (
               <View key={t.date} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Text style={[s.small, { width: 92 }]}>{md(t.date)}</Text>
                 <View style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: C.soft, overflow: "hidden" }}>
@@ -519,6 +572,18 @@ function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partia
                           <Text style={[s.body, { fontWeight: "700" }]}>{x.item.name}</Text>
                           {x.note ? <Text style={s.small}>{x.note}</Text> : null}
                           {x.late > 0.25 ? <Text style={{ color: C.warn, fontSize: 13 }}>比计划晚 {Math.round(x.late * 60)} 分钟</Text> : null}
+                          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+                            {linksFor(x.item, d.brief).slice(0, 2).map((l) => (
+                              <Pressable key={l.label} onPress={() => openLink(l)} style={{ paddingHorizontal: 10, minHeight: 30, justifyContent: "center", borderRadius: 99, backgroundColor: l.label === "小红书" ? "#FF2442" : C.soft }}>
+                                <Text style={{ fontSize: 12.5, color: l.label === "小红书" ? "#fff" : C.ink, fontWeight: "600" }}>{l.label}</Text>
+                              </Pressable>
+                            ))}
+                            {d.kind === "now" ? (
+                              <Pressable onPress={() => swap(x.item.id)} style={{ paddingHorizontal: 10, minHeight: 30, justifyContent: "center", borderRadius: 99, borderWidth: 1, borderColor: C.line }}>
+                                <Text style={{ fontSize: 12.5, color: C.ink }}>换一个</Text>
+                              </Pressable>
+                            ) : null}
+                          </View>
                         </View>
                       </View>
                     </View>
@@ -532,6 +597,21 @@ function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partia
         </>
       ) : null}
       {busy && !d.plan ? <ActivityIndicator color={C.accent} /> : null}
+      <Modal visible={!!swapFor} transparent animationType="slide" onRequestClose={() => setSwapFor(null)}>
+        <Pressable style={{ flex: 1, backgroundColor: "#0006" }} onPress={() => setSwapFor(null)} />
+        <View style={{ backgroundColor: C.panel, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, paddingBottom: 16 + ins.bottom, gap: 8 }}>
+          <Text style={s.h2}>把“{swapFor ? byId[swapFor]?.name : ""}”换成</Text>
+          {swapFor
+            ? alts(swapFor).map((x) => (
+                <Pressable key={x.id} onPress={() => doSwap(x.id)} style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: C.line }}>
+                  <Text style={[s.body, { fontWeight: "600" }]}>{x.name}</Text>
+                  <Text style={s.small} numberOfLines={2}>{[priceLabel(x, d.brief.currency), ratingLabel(x), x.why].filter(Boolean).join(" · ")}</Text>
+                </Pressable>
+              ))
+            : null}
+          <Btn title="取消" onPress={() => setSwapFor(null)} />
+        </View>
+      </Modal>
     </ScrollView>
   );
 }

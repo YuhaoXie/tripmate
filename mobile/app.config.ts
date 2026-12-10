@@ -8,15 +8,15 @@ const config: ExpoConfig = {
   name: "TripMate",
   slug: "tripmate",
   scheme: "tripmate",
-  version: "3.0.0",
+  version: "3.1.0",
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "light",
   android: {
     package: "com.yuhaoxie.tripmate",
-    versionCode: 3,
+    versionCode: 4,
     adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#E8552D" },
-    permissions: ["INTERNET", "ACCESS_NETWORK_STATE"],
+    permissions: ["INTERNET", "ACCESS_NETWORK_STATE", "ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
     blockedPermissions: ["android.permission.RECORD_AUDIO"],
   },
   plugins: [
@@ -38,6 +38,7 @@ const config: ExpoConfig = {
     ],
     "expo-sharing",
     "@react-native-community/datetimepicker",
+    ["expo-location", { locationWhenInUsePermission: "TripMate 用你的位置推荐附近现在能去的地方。" }],
     "./plugins/withReleaseSigning",
   ],
   extra: {

@@ -47,11 +47,11 @@ def tap(label, exact=False, desc=False, wait=3.0, nth=0):
 for attempt in range(8):
     adb("shell", "am", "start", "-n", "com.yuhaoxie.tripmate/.MainActivity")
     time.sleep(12)
-    if any("查一个新地方" in n[0] for n in nodes()):
+    if any("规划一次旅行" in n[0] for n in nodes()):
         break
     log.write(f"home not ready (attempt {attempt + 1})\n")
 shot("1-home")
-tap("查一个新地方")
+tap("规划一次旅行")
 shot("2-new")
 tap("帮我查查京都有什么好玩的", exact=True, wait=4)
 shot("3-questions")
@@ -95,6 +95,25 @@ tap("所有天", wait=8)
 shot("13-amap-routes")
 
 pid = adb("shell", "pidof", "com.yuhaoxie.tripmate").stdout.decode().strip()
+# P 人模式: "现在去哪玩" from the home screen.
+for _ in range(3):
+    if any("现在去哪玩" in n[0] for n in nodes()):
+        break
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(2)
+tap("现在去哪玩", wait=4)
+tap("While using the app", wait=2) or tap("仅在使用该应用时允许", wait=2)
+time.sleep(8)
+shot("20-now-questions")
+tap("给我一条路线", wait=12)
+shot("21-now-route")
+tap("换一个", exact=True, wait=2)
+shot("22-now-swap")
+adb("shell", "input", "keyevent", "4")
+time.sleep(1)
+tap("地图", exact=True, wait=10)
+shot("23-now-map")
+
 with open(os.path.join(OUT, "logcat.txt"), "wb") as f:
     adb("logcat", "-d", "-b", "crash", out=f)
     if pid:

@@ -23,6 +23,8 @@ export interface TripMapProps {
   selected: string[];
   routes: MapRoute[];
   base: Base | null;
+  /** Label on the base marker: "住" (where you stay) or "我" (where you are now). */
+  baseLabel?: string;
   focusId: string | null;
   center: { lat: number; lng: number };
   onToggle: (id: string) => void;
@@ -135,7 +137,7 @@ export default function TripMap(p: TripMapProps) {
           ))}
           {p.base ? (
             <AMarker position={{ latitude: p.base.lat, longitude: p.base.lng }} cacheKey="base">
-              <View style={st.base}><Text style={st.baseT}>住</Text></View>
+              <View style={st.base}><Text style={st.baseT}>{p.baseLabel || "住"}</Text></View>
             </AMarker>
           ) : null}
         </AMapView>
@@ -171,7 +173,7 @@ export default function TripMap(p: TripMapProps) {
         ))}
         {p.base ? (
           <GMarker coordinate={{ latitude: p.base.lat, longitude: p.base.lng }} tracksViewChanges={track}>
-            <View style={st.base}><Text style={st.baseT}>住</Text></View>
+            <View style={st.base}><Text style={st.baseT}>{p.baseLabel || "住"}</Text></View>
           </GMarker>
         ) : null}
       </GMapView>

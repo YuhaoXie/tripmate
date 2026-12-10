@@ -34,7 +34,7 @@ export function statusOf(load: number, cap: number): TLDay["status"] {
 }
 
 /** Ordered points for each day: start (base or last night's stay) -> stops -> base (unless staying overnight). */
-export function dayPoints(plan: Plan, items: Record<string, Item>, base: Base | null) {
+export function dayPoints(plan: Plan, items: Record<string, Item>, base: Base | null, noReturn = false) {
   const out: { date: string; points: { id: string; lat: number; lng: number }[]; startName: string }[] = [];
   let prevStay: { id: string; lat: number; lng: number; name: string } | null = null;
   for (const d of plan.days) {
@@ -49,7 +49,7 @@ export function dayPoints(plan: Plan, items: Record<string, Item>, base: Base | 
     if (d.overnight) prevStay = { id: "__stay_" + d.date, lat: last.lat, lng: last.lng, name: d.overnight };
     else {
       prevStay = null;
-      if (base) pts.push({ id: "__base", lat: base.lat, lng: base.lng });
+      if (base && !noReturn) pts.push({ id: "__base", lat: base.lat, lng: base.lng });
     }
     out.push({ date: d.date, points: pts, startName: start ? start.name : "" });
   }
@@ -63,9 +63,10 @@ export function buildTimeline(
   base: Base | null,
   pace: keyof typeof CAPS,
   mode: "transit" | "drive",
+  noReturn = false,
 ): TLDay[] {
   const capBase = CAPS[pace];
-  const pts = dayPoints(plan, itemsById, base);
+  const pts = dayPoints(plan, itemsById, base, noReturn);
   return plan.days.map((d, di) => {
     const route = routes[d.date];
     let planned = d.items.filter((x) => itemsById[x.id]);
@@ -97,7 +98,7 @@ export function buildTimeline(
       stops.push({ item: it, start, end: start + durH, late, legBefore: leg, note: x.note });
       prevEnd = start + durH;
     });
-    const legBack = !d.overnight && base && legs.length ? legs[legs.length - 1] : null;
+    const legBack = !d.overnight && base && !noReturn && legs.length ? legs[legs.length - 1] : null;
     const travel = legs.reduce((s, l) => s + (l ? l.minutes / 60 : 0), 0);
     const load = stops.reduce((s, x) => s + (x.end - x.start), 0) + travel;
     const cap = stops.some((s) => s.item.isDayTrip) ? capBase + 2 : capBase;
