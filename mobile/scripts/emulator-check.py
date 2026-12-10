@@ -134,6 +134,9 @@ if any("定位超时" in t or "没有定位权限" in t for t in texts):
         tap("确定", exact=True, wait=8)
         log.write("after confirm: " + " | ".join(n[0] for n in nodes() if n[0])[:300] + "\n")
         shot("20c-located")
+        if "mInputShown=true" in adb("shell", "dumpsys", "input_method").stdout.decode("utf-8", "ignore"):
+            adb("shell", "input", "keyevent", "4")  # hide the keyboard
+            time.sleep(1)
 for _ in range(3):
     adb("shell", "input", "swipe", "160", "560", "160", "120", "400")
     time.sleep(1)
