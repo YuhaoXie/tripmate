@@ -120,6 +120,20 @@ for i in range(6):
         break
 log.write("now screen texts: " + " | ".join(t for t in texts if t)[:600] + "\n")
 shot("20-now-questions")
+if any("定位超时" in t or "没有定位权限" in t for t in texts):
+    # No GPS on this emulator: use the "type where you are" fallback, as a user indoors would.
+    hits = [n for n in nodes() if "输入你在哪里" in n[0]]
+    log.write(f"typing a place, field hits: {hits[:1]}\n")
+    if hits:
+        adb("shell", "input", "tap", str(hits[0][2]), str(hits[0][3]))
+        time.sleep(2)
+        adb("shell", "input", "text", "Place%sdes%sArts%sMontreal")
+        time.sleep(2)
+        shot("20b-typed")
+        log.write("after typing: " + " | ".join(n[0] for n in nodes() if n[0])[:300] + "\n")
+        tap("确定", exact=True, wait=8)
+        log.write("after confirm: " + " | ".join(n[0] for n in nodes() if n[0])[:300] + "\n")
+        shot("20c-located")
 for _ in range(3):
     adb("shell", "input", "swipe", "160", "560", "160", "120", "400")
     time.sleep(1)
