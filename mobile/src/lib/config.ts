@@ -9,6 +9,7 @@ export const KEYS = {
   googleRest: extra.googleRestKey || extra.googleKey || "",
   amapWeb: extra.amapWebKey || "",
   hasAmapAndroid: !!extra.hasAmapAndroidKey,
+  ignav: extra.ignavKey || "",
   certSha1: (extra.certSha1 || "").replace(/:/g, "").toUpperCase(),
   defaultDeepseek: extra.defaultDeepseekKey || "",
 };

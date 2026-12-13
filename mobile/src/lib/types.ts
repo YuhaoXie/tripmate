@@ -16,6 +16,9 @@ export interface Brief {
   stayArea: string;
   notes: string;
   currency: string;
+  /** Where the trip starts from (for flights/trains); empty if already there. */
+  origin?: string;
+  adults?: number;
 }
 
 export interface Category {
@@ -142,6 +145,60 @@ export interface Selection {
   noReturn?: boolean;
 }
 
+export interface TravelLeg {
+  kind: "flight" | "train" | "bus" | "drive";
+  from: string;
+  to: string;
+  date: string;
+  depart: string;
+  arrive: string;
+  carrier: string;
+  number: string;
+  duration: string;
+  stops: number;
+}
+export interface TravelOption {
+  id: string;
+  title: string;
+  mode: TravelLeg["kind"];
+  outbound: TravelLeg[];
+  inbound: TravelLeg[];
+  price: string;
+  note: string;
+  /** "live" = real-time fare search; "ai" = researched reference, check the links. */
+  source: "live" | "ai";
+  observedAt?: string;
+  ignavId?: string;
+}
+export interface Hotel {
+  id: string;
+  name: string;
+  localName: string;
+  area: string;
+  why: string;
+  pricePerNight: string;
+  lat: number;
+  lng: number;
+  address: string;
+  rating?: number;
+  ratingSource?: "google" | "amap";
+  mapsUrl?: string;
+  website?: string;
+}
+export interface TravelInfo {
+  origin: string;
+  adults: number;
+  start: string;
+  end: string;
+  options: TravelOption[];
+  chosen?: string;
+  hotels: Hotel[];
+  links: { label: string; url: string }[];
+  notes: string;
+  live: boolean;
+  checkedAt: number;
+}
+
 export interface NowInfo {
   /** e.g. "2–3 小时" */
   duration: string;
@@ -158,6 +215,7 @@ export interface Destination {
   id: string;
   /** "trip" = planned ahead (J 人模式); "now" = what to do right now nearby (P 人模式). */
   kind?: "trip" | "now";
+  travel?: TravelInfo;
   now?: NowInfo;
   title: string;
   brief: Brief;

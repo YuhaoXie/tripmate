@@ -1,8 +1,10 @@
-import { Stack } from "expo-router";
+import * as Notifications from "expo-notifications";
+import { router, Stack, usePathname } from "expo-router";
+import { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
 import { Modal, Platform, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AppProvider, useApp } from "../state";
+import { AppProvider, setCurrentPath, useApp } from "../state";
 import { Btn, s } from "../ui/kit";
 import { C } from "../ui/theme";
 
@@ -29,6 +31,24 @@ function AmapConsent() {
   );
 }
 
+/** Remembers the current screen, and opens the right screen when a notification is tapped. */
+function RouteTracker() {
+  const path = usePathname();
+  useEffect(() => {
+    setCurrentPath(path);
+  }, [path]);
+  useEffect(() => {
+    const open = (r: Notifications.NotificationResponse | null) => {
+      const url = r?.notification.request.content.data?.url;
+      if (typeof url === "string" && url.startsWith("/")) router.push(url as any);
+    };
+    Notifications.getLastNotificationResponseAsync().then(open).catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    return () => sub.remove();
+  }, []);
+  return null;
+}
+
 export default function Layout() {
   return (
     <SafeAreaProvider>
@@ -36,6 +56,7 @@ export default function Layout() {
         <StatusBar style="dark" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: "slide_from_right" }} />
         <AmapConsent />
+        <RouteTracker />
       </AppProvider>
     </SafeAreaProvider>
   );

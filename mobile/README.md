@@ -6,6 +6,8 @@
 - **地图**：手机 IP 在中国大陆时用高德地图，其他地方用 Google 地图（可在设置里手动切换）。
 - **地点和路线**：中国大陆目的地用高德数据（POI、评分、人均、驾车/步行/公交路线），其他目的地用 Google Places 和 Routes。
 - **口碑**：AI 联网搜索时重点参考小红书、大众点评（国内）、Tripadvisor（海外）；每个推荐都有一键跳转到小红书 App、大众点评或 Tripadvisor 的按钮。
+- **大交通和住宿**：查往返机票（配置 Ignav 时为实时价格）、国内高铁车次、推荐酒店；排日程时按到达和离开时间安排。每个结果都有带好日期和人数的携程 / Google 航班 / Skyscanner / Booking 链接。
+- **后台运行**：生成推荐、排日程、查交通时可以离开 App（前台服务保持运行），完成或需要回答问题时发通知。
 - **PDF**：推荐清单和日程都能导出 PDF（含地图图片），通过系统分享保存或发送。
 
 ## 打包
@@ -21,6 +23,7 @@
 | `GOOGLE_REST_KEY` | Places API (New) + Routes API + Maps Static API，只限这三个 API | 海外目的地的评分、路线、PDF 地图需要 |
 | `AMAP_ANDROID_KEY` | 高德 Android 地图 SDK Key | 国内用户需要 |
 | `AMAP_WEB_KEY` | 高德 Web 服务 Key（国内地点评分/人均、路线、PDF 地图） | 建议 |
+| `IGNAV_API_KEY` | 实时机票价格（ignav.com，前 1000 次免费，之后每 1000 次 2 美元）；不填就用 AI 查的参考班次 | 可选 |
 | `TRIPMATE_DEFAULT_DEEPSEEK_KEY` | 内置一个 DeepSeek 密钥，朋友装了就能用（APK 里可被提取） | 可选 |
 
 签名证书指纹（申请 Google/高德 Key 时要填）：

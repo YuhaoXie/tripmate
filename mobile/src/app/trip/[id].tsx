@@ -5,7 +5,9 @@ import { router, useLocalSearchParams } from "expo-router";
 import { memo, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Linking, Modal, Platform, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import TravelTab from "../../components/TravelTab";
 import TripMap, { type MapRoute } from "../../components/TripMap";
+import { travelExtra } from "../../lib/travel";
 import { makeSignal } from "../../lib/ai";
 import { modeLabel } from "../../lib/geo";
 import { isEnded, linksFor, openLink, priceLabel, ratingLabel } from "../../lib/links";
@@ -31,7 +33,7 @@ export default function Trip() {
   const d = list.find((x) => x.id === id);
   const ins = useSafeAreaInsets();
   const isNow = list.find((x) => x.id === id)?.kind === "now";
-  const [tab, setTab] = useState<"list" | "map" | "plan">(isNow ? "plan" : "list");
+  const [tab, setTab] = useState<"list" | "map" | "plan" | "travel">(isNow ? "plan" : "list");
   const [focus, setFocus] = useState<string | null>(null);
   const [dayView, setDayView] = useState("all");
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -82,13 +84,14 @@ export default function Trip() {
         </View>
         <Seg
           value={tab}
-          options={isNow ? [["plan", "路线"], ["map", "地图"], ["list", `全部地点 ${d.items.length}`]] : [["list", `推荐 · 已选 ${d.selection.ids.length}`], ["map", "地图"], ["plan", "日程"]]}
+          options={isNow ? [["plan", "路线"], ["map", "地图"], ["list", `全部地点 ${d.items.length}`]] : [["list", `推荐 ${d.selection.ids.length}/${d.items.length}`], ["map", "地图"], ["travel", "交通住宿"], ["plan", "日程"]]}
           onChange={setTab}
         />
       </View>
       <View style={{ flex: 1, marginTop: 8 }}>
         {tab === "list" && <Recs d={d} set={set} toggle={toggle} onShow={(iid) => { setFocus(iid); setTab("map"); }} />}
         {tab === "map" && <MapTab d={d} provider={mapProvider} focus={focus} setFocus={setFocus} toggle={toggle} dayView={dayView} setDayView={setDayView} />}
+        {tab === "travel" && <TravelTab d={d} onPlan={() => setTab("plan")} />}
         {tab === "plan" && <PlanTab d={d} set={set} onShowDay={(date) => { setDayView(date); setTab("map"); }} onPdf={() => pdf("plan")} />}
       </View>
     </View>
@@ -168,13 +171,12 @@ const ItemCard = memo(function ItemCard(p: { x: Item; on: boolean; color: string
 });
 
 function Recs({ d, set, toggle, onShow }: { d: Destination; set: (p: Partial<Destination>) => void; toggle: (id: string) => void; onShow: (id: string) => void }) {
-  const { aiKey } = useApp();
+  const { aiKey, jobs, runJob, clearJob, patch } = useApp();
   const ins = useSafeAreaInsets();
   const [cat, setCat] = useState("all");
   const [q, setQ] = useState("");
   const [showEnded, setShowEnded] = useState(false);
   const [more, setMore] = useState("");
-  const [busy, setBusy] = useState("");
   const catBy = useMemo(() => Object.fromEntries(d.categories.map((c) => [c.id, c])), [d.categories]);
   const sel = d.selection.ids;
   const endedN = d.items.filter((x) => isEnded(x)).length;
@@ -185,36 +187,38 @@ function Recs({ d, set, toggle, onShow }: { d: Destination; set: (p: Partial<Des
       (!q || (x.name + x.localName + x.why + x.area + x.details.what).toLowerCase().includes(q.toLowerCase())),
   );
 
-  async function addMore() {
-    setBusy("正在补充推荐…");
-    try {
-      const done = await recommend(aiKey, d.brief, {
-        exclude: d.items.map((x) => x.name),
-        focus: more,
-        count: 12,
-        onProgress: (e) => setBusy(e.search ? "搜索：" + e.search : e.status || "正在补充推荐…"),
-      });
-      const cats: Category[] = [...d.categories];
-      const remap: Record<string, string> = {};
-      done.categories.forEach((c) => {
-        const same = cats.find((x) => x.name === c.name || x.id === c.id);
-        if (same) remap[c.id] = same.id;
-        else {
-          const nc = { ...c, id: cats.some((x) => x.id === c.id) ? c.id + "2" : c.id, color: DAYC[cats.length % DAYC.length] };
-          remap[c.id] = nc.id;
-          cats.push(nc);
-        }
-      });
-      const names = new Set(d.items.map((x) => x.name));
-      const add = done.items.filter((x) => !names.has(x.name)).map((x) => ({ ...x, category: remap[x.category] || x.category }));
-      set({ categories: cats, items: [...d.items, ...add] });
-      setMore("");
-      Alert.alert("已补充", `新增 ${add.length} 个推荐。`);
-    } catch (e: any) {
-      Alert.alert("补充失败", e.message || String(e));
-    } finally {
-      setBusy("");
-    }
+  const moreJob = jobs[`more:${d.id}`];
+  const busy = moreJob && !moreJob.error ? moreJob.searches.length ? "搜索：" + moreJob.searches[moreJob.searches.length - 1] : moreJob.status : "";
+  function addMore() {
+    clearJob(`more:${d.id}`);
+    runJob({
+      id: `more:${d.id}`,
+      label: "补充推荐",
+      url: `/trip/${d.id}`,
+      run: (progress, signal) => recommend(aiKey, d.brief, { exclude: d.items.map((x) => x.name), focus: more, count: 12, onProgress: progress, signal }),
+      onDone: (done) => {
+        let added = 0;
+        patch(d.id, (cur) => {
+          const cats: Category[] = [...cur.categories];
+          const remap: Record<string, string> = {};
+          done.categories.forEach((c) => {
+            const same = cats.find((x) => x.name === c.name || x.id === c.id);
+            if (same) remap[c.id] = same.id;
+            else {
+              const nc = { ...c, id: cats.some((x) => x.id === c.id) ? c.id + "2" : c.id, color: DAYC[cats.length % DAYC.length] };
+              remap[c.id] = nc.id;
+              cats.push(nc);
+            }
+          });
+          const names = new Set(cur.items.map((x) => x.name));
+          const add = done.items.filter((x) => !names.has(x.name)).map((x) => ({ ...x, category: remap[x.category] || x.category }));
+          added = add.length;
+          return { categories: cats, items: [...cur.items, ...add] };
+        });
+        setMore("");
+        return { title: "补充推荐好了", body: `${d.title} 新增了一些推荐。`, url: `/trip/${d.id}` };
+      },
+    });
   }
 
   return (
@@ -257,7 +261,8 @@ function Recs({ d, set, toggle, onShow }: { d: Destination; set: (p: Partial<Des
             <Text style={[s.body, { fontWeight: "600" }]}>还想要更多推荐？</Text>
             <Field value={more} onChangeText={setMore} placeholder="比如：更多小众咖啡馆、适合雨天的地方" />
             <Btn title="补充推荐" onPress={addMore} busy={!!busy} />
-            {busy ? <Text style={s.small}>{busy}</Text> : null}
+            {busy ? <Text style={s.small}>{busy}（可以离开这个页面，好了会通知你）</Text> : null}
+            {moreJob?.error ? <Text style={{ color: C.bad }}>{moreJob.error}</Text> : null}
           </Card>
           {d.sources.length > 0 && (
             <Card style={{ gap: 6 }}>
@@ -334,7 +339,7 @@ function DateBtn({ value, onChange, min }: { value: string; onChange: (v: string
 }
 
 function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partial<Destination>) => void; onShowDay: (date: string) => void; onPdf: () => void }) {
-  const { aiKey } = useApp();
+  const { aiKey, jobs, runJob, clearJob, cancelJob, patch } = useApp();
   const ins = useSafeAreaInsets();
   const sel = d.selection;
   const setSel = (patch: Partial<Destination["selection"]>) => set({ selection: { ...sel, ...patch } });
@@ -347,25 +352,28 @@ function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partia
   const mainland = isMainland(d.brief);
   const totalCost = sel.ids.reduce((a, id) => a + (byId[id]?.costPerPerson || 0), 0);
 
-  async function plan() {
+  const planJob = jobs[`plan:${d.id}`];
+  const planning = planJob && !planJob.error ? planJob.status : "";
+  function plan() {
     if (!sel.ids.length || !dates.length) return;
-    setErr("");
-    setBusy("AI 正在规划…");
-    sig.current = makeSignal();
-    try {
-      const items = sel.ids.map((x) => byId[x]).filter(Boolean);
-      const p = await makePlan(aiKey, {
-        brief: d.brief, items, dates, pace: sel.pace, mode: sel.mode, base: sel.base, extra: sel.extra, signal: sig.current,
-        onProgress: (e) => setBusy(e.chars ? `AI 正在规划…已写出 ${e.chars} 字` : e.status || "AI 正在规划…"),
-      });
-      setBusy("正在计算真实路线…");
-      const routes = await planRoutes(p, d.items, sel.base, sel.mode, sel.optimize, d.brief, sel.noReturn).catch(() => ({}));
-      set({ plan: p, routes });
-    } catch (e: any) {
-      if (e.status !== -1) setErr(e.message || String(e));
-    } finally {
-      setBusy("");
-    }
+    clearJob(`plan:${d.id}`);
+    const items = sel.ids.map((x) => byId[x]).filter(Boolean);
+    const snap = { brief: d.brief, items, dates, pace: sel.pace, mode: sel.mode, base: sel.base, extra: sel.extra + travelExtra(d), optimize: sel.optimize, noReturn: sel.noReturn, all: d.items };
+    runJob({
+      id: `plan:${d.id}`,
+      label: "规划日程",
+      url: `/trip/${d.id}`,
+      run: async (progress, signal) => {
+        const p = await makePlan(aiKey, { ...snap, signal, onProgress: (e) => progress(e.chars ? { status: `AI 正在规划…已写出 ${e.chars} 字` } : e) });
+        progress({ status: "正在计算真实路线…" });
+        const routes = await planRoutes(p, snap.all, snap.base, snap.mode, snap.optimize, snap.brief, snap.noReturn).catch(() => ({}));
+        return { p, routes };
+      },
+      onDone: ({ p, routes }) => {
+        patch(d.id, { plan: p, routes });
+        return { title: "日程排好了", body: `${d.title}：${p.verdict}。${p.summary}`.slice(0, 120), url: `/trip/${d.id}` };
+      },
+    });
   }
   async function reroute() {
     if (!d.plan) return;
@@ -476,6 +484,7 @@ function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partia
           <Btn title="定位" onPress={findBase} disabled={!!busy} />
         </View>
         {sel.base ? <Text style={s.small}>住处：{sel.base.name}（{sel.base.address}）</Text> : null}
+        {travelExtra(d) ? <Text style={s.small}>已选交通：{travelExtra(d).replace(/^；交通：/, "")}</Text> : <Text style={s.small}>还没选大交通？在“交通住宿”里查好航班或火车，排日程时会按到达和离开的时间安排。</Text>}
         <Field label="给 AI 的额外要求（可不填）" value={sel.extra} onChangeText={(v) => setSel({ extra: v })} placeholder="比如：第一天下午才到；晚餐想吃得好一点" maxLength={300} />
         {sel.mode === "drive" && !mainland ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -483,13 +492,14 @@ function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partia
             <Text style={[s.small, { flex: 1 }]}>让 Google 再优化每天的停靠顺序</Text>
           </View>
         ) : null}
-        <Btn title={d.plan ? "重新规划" : "AI 规划日程"} kind="acc" onPress={plan} busy={!!busy} disabled={!sel.ids.length || !dates.length} />
-        {busy ? (
+        <Btn title={d.plan ? "重新规划" : "AI 规划日程"} kind="acc" onPress={plan} busy={!!planning || !!busy} disabled={!sel.ids.length || !dates.length} />
+        {planning ? (
           <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-            <Text style={[s.small, { flex: 1 }]}>{busy}</Text>
-            <Btn small title="停止" onPress={() => sig.current?.abort()} />
+            <Text style={[s.small, { flex: 1 }]}>{planning}（可以离开 App，排好了会通知你）</Text>
+            <Btn small title="停止" onPress={() => cancelJob(`plan:${d.id}`)} />
           </View>
-        ) : null}
+        ) : busy ? <Text style={s.small}>{busy}</Text> : null}
+        {planJob?.error ? <Text style={{ color: C.bad }}>{planJob.error}</Text> : null}
         {!sel.ids.length ? <Text style={s.small}>先在“推荐”里勾选想去的地方。</Text> : null}
         {err ? <Text style={{ color: C.bad }}>{err}</Text> : null}
       </Card>

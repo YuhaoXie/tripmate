@@ -51,13 +51,16 @@ export default function TripMap(p: TripMapProps) {
     () => p.routes.flatMap((r) => r.polylines.filter(Boolean).map((e, i) => ({ key: `${r.date}-${i}`, color: r.color, pts: decodePolyline(e) }))),
     [p.routes],
   );
-  // What the camera should show: the routes if any, else selected places, else everything.
+  // What the camera should show: the routes if any, else everything. It is fitted only when that set changes
+  // (opening the map, switching day), never when a place is (de)selected, so the user's zoom is kept.
+  const routeKey = p.routes.map((r) => r.date + ":" + r.order.join(",")).join("|");
   const fitPts = useMemo(() => {
-    const ids = p.routes.length ? p.routes.flatMap((r) => r.order) : p.selected.length ? p.selected : p.items.map((x) => x.id);
+    const ids = p.routes.length ? p.routes.flatMap((r) => r.order) : p.items.map((x) => x.id);
     const pts = p.items.filter((x) => ids.includes(x.id)).map((x) => ({ latitude: x.lat, longitude: x.lng }));
     if (p.base) pts.push({ latitude: p.base.lat, longitude: p.base.lng });
     return pts.length ? pts : [{ latitude: p.center.lat, longitude: p.center.lng }];
-  }, [p.routes, p.selected, p.items, p.base, p.center]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeKey, p.items.length, p.base?.lat, p.base?.lng]);
 
   const gRef = useRef<GMapView>(null);
   const aRef = useRef<any>(null);
@@ -79,6 +82,16 @@ export default function TripMap(p: TripMapProps) {
     }, 250);
     return () => clearTimeout(t);
   }, [fitPts, mapReady, p.provider]);
+
+  // Pan (without changing zoom) to a place picked from the list.
+  useEffect(() => {
+    if (!mapReady || !p.focusId) return;
+    const x = p.items.find((i) => i.id === p.focusId);
+    if (!x) return;
+    if (p.provider === "google") gRef.current?.animateCamera({ center: { latitude: x.lat, longitude: x.lng } }, { duration: 400 });
+    else aRef.current?.setCenter?.({ latitude: x.lat, longitude: x.lng }, true)?.catch?.(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.focusId, mapReady]);
 
   const focus = p.items.find((x) => x.id === p.focusId) || null;
   const markers = p.items.map((x) => {

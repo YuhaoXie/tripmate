@@ -21,13 +21,13 @@ export async function chatTurn(key: string, messages: ChatMessage[], signal?: Si
   const turns = messages.filter((m) => m.role === "user").length;
   if (!key) return demoChat(turns);
   const system = `你是一位旅行规划助手。用户想知道某个地方有什么好玩的。你要用尽量少的追问，弄清推荐范围，然后整理出旅行简报（brief）。
-需要弄清的信息：目的地（具体到城市或地区）、大概日期或季节、几个人以及关系、兴趣偏好、节奏（轻松/适中/紧凑）、预算、交通方式（是否自驾）、大概住在哪一带。
+需要弄清的信息：目的地（具体到城市或地区）、从哪里出发（出发城市，用来查机票火车；如果用户已经在当地就留空）、具体日期（几号到几号）、几个人以及关系、兴趣偏好、节奏（轻松/适中/紧凑）、预算、交通方式（是否自驾）、大概住在哪一带。
 规则：
 - 每轮最多问 3 个最关键的问题；总共最多问 2 轮。用户已经说过的不要再问。
 - 如果用户第一句话已经足够明确，或者已经问过一轮，就直接 ready=true，questions 为空。
 - 每个问题给 3–5 个简短选项（用户也可以自己输入）；allowMultiple 表示可以多选。
 - reply：一两句自然、友好的中文。
-- brief 每次都要填你目前最好的推测：country 用中文国名（中国大陆写“中国”）；centerLat/centerLng 是目的地中心坐标；日期用 YYYY-MM-DD，不知道就填空字符串；interests 是中文短词；currency 是当地货币代码（如 JPY、CNY）。
+- brief 每次都要填你目前最好的推测：country 用中文国名（中国大陆写“中国”）；centerLat/centerLng 是目的地中心坐标；日期用 YYYY-MM-DD，不知道就填空字符串；interests 是中文短词；currency 是当地货币代码（如 JPY、CNY）；origin 是出发城市（中文，未知或已在当地填空字符串）；adults 是出行人数（不知道填 2）。
 - 如果用户说的地方很模糊（比如“日本”），先问具体想去哪个城市或地区。
 今天的日期是 ${today()}。`;
   const out = await structured<ChatTurnResult>({

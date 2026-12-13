@@ -3,12 +3,11 @@ import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { makeSignal } from "../lib/ai";
 import { locate, type Here } from "../lib/here";
 import { nowPlan } from "../lib/now";
 import { searchPlace } from "../lib/places";
 import { weatherNow } from "../lib/weather";
-import { useApp } from "../state";
+import { getCurrentPath, useApp } from "../state";
 import { Btn, Card, Chip, Field, s } from "../ui/kit";
 import { C } from "../ui/theme";
 
@@ -35,7 +34,7 @@ function startDate(w: string) {
 }
 
 export default function NowScreen() {
-  const { aiKey, upsert, region } = useApp();
+  const { aiKey, upsert, region, jobs, runJob, cancelJob, clearJob } = useApp();
   const ins = useSafeAreaInsets();
   const [here, setHere] = useState<Here | null>(null);
   const [locErr, setLocErr] = useState("");
@@ -49,9 +48,9 @@ export default function NowScreen() {
   const [move, setMove] = useState<"walk" | "transit" | "drive">("transit");
   const [budget, setBudget] = useState("随便");
   const [extra, setExtra] = useState("");
-  const [gen, setGen] = useState<{ status: string; searches: string[] } | null>(null);
-  const [err, setErr] = useState("");
-  const sig = useRef<ReturnType<typeof makeSignal> | null>(null);
+  const job = jobs["now"];
+  const gen = job && !job.error ? job : null;
+  const err = job?.error || "";
 
   async function doLocate() {
     setLocating(true);
@@ -90,43 +89,36 @@ export default function NowScreen() {
     }
   }
 
-  async function go() {
+  function go() {
     if (!here) return;
-    setErr("");
-    setGen({ status: "准备中…", searches: [] });
-    sig.current = makeSignal();
+    clearJob("now");
     const st = startDate(when);
     const hours = len[0] === "一整晚" ? Math.min(5, Math.max(2, 23.5 - st.getHours() - st.getMinutes() / 60)) : len[1];
-    try {
-      const d = await nowPlan(
-        aiKey,
-        {
-          here,
-          startAt: st,
-          hours,
-          info: {
-            duration: len[0],
-            wants,
-            who: who || "未说明",
-            move,
-            budget,
-            extra,
-            weather,
-            startLabel: WHEN.find((w) => w[0] === when)?.[1] || "现在",
+    runJob({
+      id: "now",
+      label: "现在去哪玩",
+      url: "/now",
+      run: (progress, signal) =>
+        nowPlan(
+          aiKey,
+          {
+            here,
+            startAt: st,
+            hours,
+            info: { duration: len[0], wants, who: who || "未说明", move, budget, extra, weather, startLabel: WHEN.find((w) => w[0] === when)?.[1] || "现在" },
           },
-        },
-        {
-          signal: sig.current,
-          onProgress: (e) => setGen((g) => (!g ? g : { status: e.status ?? (e.chars ? `正在排路线…已写出 ${e.chars} 字` : g.status), searches: e.search ? [...g.searches, e.search] : g.searches })),
-        },
-      );
-      upsert(d);
-      router.replace(`/trip/${d.id}`);
-    } catch (e: any) {
-      if (e.status !== -1) setErr(e.message || String(e));
-    } finally {
-      setGen(null);
-    }
+          { signal, onProgress: progress },
+        ),
+      onDone: (d) => {
+        upsert(d);
+        const url = `/trip/${d.id}`;
+        if (getCurrentPath() === "/now") {
+          router.replace(url as any);
+          return;
+        }
+        return { title: "路线排好了", body: `${d.title}：${d.selection.ids.length} 站，点开就能出发。`, url };
+      },
+    });
   }
 
   const toggleWant = (w: string) => setWants((l) => (l.includes(w) ? l.filter((x) => x !== w) : [...l, w]));
@@ -135,7 +127,7 @@ export default function NowScreen() {
   return (
     <View style={{ flex: 1, paddingTop: ins.top }}>
       <View style={{ paddingHorizontal: 18, paddingTop: 8, paddingBottom: 6, flexDirection: "row", alignItems: "center" }}>
-        <Btn small title="‹ 返回" onPress={() => (gen ? sig.current?.abort() : null, router.back())} />
+        <Btn small title="‹ 返回" onPress={() => router.back()} />
         <Text style={[s.h2, { flex: 1, textAlign: "center", marginRight: 64 }]}>现在去哪玩</Text>
       </View>
 
@@ -146,11 +138,11 @@ export default function NowScreen() {
               <ActivityIndicator color={C.accent} />
               <Text style={[s.body, { fontWeight: "600", flex: 1 }]}>{gen.status}</Text>
             </View>
-            <Text style={s.small}>正在根据你的位置、时间和天气联网查找，通常需要 1 分钟左右。</Text>
+            <Text style={s.small}>正在根据你的位置、时间和天气联网查找，通常需要 1 分钟左右。可以先切到别的应用，好了会通知你。</Text>
             {gen.searches.slice(-5).map((q, i) => (
               <Text key={i} style={s.small}>🔍 {q}</Text>
             ))}
-            <Btn small title="取消" onPress={() => sig.current?.abort()} />
+            <Btn small title="取消" onPress={() => cancelJob("now")} />
           </Card>
         </ScrollView>
       ) : (

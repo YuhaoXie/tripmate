@@ -8,13 +8,13 @@ const config: ExpoConfig = {
   name: "TripMate",
   slug: "tripmate",
   scheme: "tripmate",
-  version: "3.1.0",
+  version: "3.2.0",
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "light",
   android: {
     package: "com.yuhaoxie.tripmate",
-    versionCode: 4,
+    versionCode: 5,
     adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#E8552D" },
     permissions: ["INTERNET", "ACCESS_NETWORK_STATE", "ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
     blockedPermissions: ["android.permission.RECORD_AUDIO"],
@@ -40,6 +40,8 @@ const config: ExpoConfig = {
     "@react-native-community/datetimepicker",
     ["expo-location", { locationWhenInUsePermission: "TripMate 用你的位置推荐附近现在能去的地方。" }],
     "./plugins/withReleaseSigning",
+    "./plugins/withBackgroundJobs",
+    ["expo-notifications", { color: "#E8552D" }],
   ],
   extra: {
     googleKey: env.GOOGLE_ANDROID_KEY || "",
@@ -47,6 +49,8 @@ const config: ExpoConfig = {
     googleRestKey: env.GOOGLE_REST_KEY || "",
     amapWebKey: env.AMAP_WEB_KEY || "",
     hasAmapAndroidKey: env.AMAP_ANDROID_KEY ? "1" : "",
+    // Optional: live flight fares (https://ignav.com, 1,000 free requests).
+    ignavKey: env.IGNAV_API_KEY || "",
     certSha1: env.TRIPMATE_CERT_SHA1 || "",
     defaultDeepseekKey: env.TRIPMATE_DEFAULT_DEEPSEEK_KEY || "",
   },

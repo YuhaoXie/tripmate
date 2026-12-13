@@ -25,6 +25,8 @@ export const briefSchema = obj({
   stayArea: str,
   notes: str,
   currency: str,
+  origin: str,
+  adults: num,
 });
 
 export const chatSchema = obj({
@@ -96,4 +98,17 @@ export const nowSchema = obj({
   items: recommendSchema.properties.items,
   route: { type: "array", items: obj({ id: str, start: str, end: str, note: str }) },
   tips: strArr,
+});
+
+const legSchema = obj({ kind: { type: "string", enum: ["flight", "train", "bus", "drive"] }, from: str, to: str, date: str, depart: str, arrive: str, carrier: str, number: str, duration: str, stops: num });
+
+/** Getting there and back, plus where to stay. */
+export const travelSchema = obj({
+  originName: str,
+  originCode: str,
+  destName: str,
+  destCode: str,
+  options: { type: "array", items: obj({ title: str, mode: { type: "string", enum: ["flight", "train", "bus", "drive"] }, outbound: { type: "array", items: legSchema }, inbound: { type: "array", items: legSchema }, price: str, note: str }) },
+  hotels: { type: "array", items: obj({ name: str, localName: str, area: str, why: str, pricePerNight: str, searchQuery: str, approxLat: num, approxLng: num }) },
+  notes: str,
 });
