@@ -47,6 +47,7 @@ def tap(label, exact=False, desc=False, wait=3.0, nth=0):
 adb("shell", "cmd", "location", "set-location-enabled", "true")
 adb("shell", "pm", "grant", "com.yuhaoxie.tripmate", "android.permission.ACCESS_FINE_LOCATION")
 adb("shell", "pm", "grant", "com.yuhaoxie.tripmate", "android.permission.ACCESS_COARSE_LOCATION")
+adb("shell", "pm", "grant", "com.yuhaoxie.tripmate", "android.permission.POST_NOTIFICATIONS")
 for _ in range(3):
     adb("emu", "geo", "fix", "-73.5772", "45.5048")
     time.sleep(1)
