@@ -61,6 +61,13 @@ for attempt in range(8):
 shot("1-home")
 tap("规划一次旅行")
 shot("2-new")
+hits = [n for n in nodes() if n[0].startswith("比如：帮我查查")]
+if hits:
+    adb("shell", "input", "tap", str(hits[0][2]), str(hits[0][3]))
+    time.sleep(3)
+    shot("2b-keyboard")  # the input must stay visible above the keyboard
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(1)
 tap("帮我查查京都有什么好玩的", exact=True, wait=4)
 shot("3-questions")
 tap("跳过，直接推荐", wait=6)
@@ -83,6 +90,18 @@ shot("7-plan")
 adb("shell", "input", "swipe", "160", "560", "160", "120", "400")
 time.sleep(2)
 shot("8-plan-scrolled")
+tap("交通住宿", exact=True, wait=2)
+hits = [n for n in nodes() if n[0].startswith("比如：蒙特利尔")]
+if hits:
+    adb("shell", "input", "tap", str(hits[0][2]), str(hits[0][3]))
+    time.sleep(1)
+    adb("shell", "input", "text", "Toronto")
+    time.sleep(1)
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(1)
+tap("查交通和住宿", wait=6)
+shot("8b-travel")
+tap("日程", exact=True, wait=2)
 tap("导出 PDF", exact=True, wait=2)
 shot("9-pdf-menu")
 tap("日程", exact=True, wait=8, nth=1) or tap("推荐清单", exact=True, wait=8)
