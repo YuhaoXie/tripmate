@@ -84,7 +84,7 @@ export default function Trip() {
         </View>
         <Seg
           value={tab}
-          options={isNow ? [["plan", "路线"], ["map", "地图"], ["list", `全部地点 ${d.items.length}`]] : [["list", `推荐 ${d.selection.ids.length}/${d.items.length}`], ["map", "地图"], ["travel", "交通住宿"], ["plan", "日程"]]}
+          options={isNow ? [["plan", "路线"], ["map", "地图"], ["list", `全部地点 ${d.items.length}`]] : [["list", `推荐 ${d.selection.ids.length ? "✓" + d.selection.ids.length : d.items.length}`], ["map", "地图"], ["travel", "交通住宿"], ["plan", "日程"]]}
           onChange={setTab}
         />
       </View>

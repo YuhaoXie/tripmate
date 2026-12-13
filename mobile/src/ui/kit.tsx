@@ -37,7 +37,7 @@ export function Seg<T extends string>(p: { value: T; options: [T, string][]; onC
     <View style={s.seg}>
       {p.options.map(([v, l]) => (
         <Pressable key={v} accessibilityRole="button" accessibilityState={{ selected: p.value === v }} onPress={() => p.onChange(v)} style={[s.segB, p.value === v && { backgroundColor: C.ink }]}>
-          <Text style={[s.segT, p.value === v && { color: "#fff" }]}>{l}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[s.segT, p.value === v && { color: "#fff" }]}>{l}</Text>
         </Pressable>
       ))}
     </View>
