@@ -21,6 +21,8 @@ export default function NewTrip() {
   const { msgs, brief } = draft;
   const [text, setText] = useState("");
   const [picks, setPicks] = useState<Record<string, string[]>>({});
+  // Answers typed for a question ("✏️ 自己填"): null = box closed.
+  const [own, setOwn] = useState<Record<string, string | null>>({});
   const scroll = useRef<any>(null);
   const gen = jobs[GEN] && !jobs[GEN].error ? jobs[GEN] : null;
   const busy = !!jobs[CHAT] && !jobs[CHAT].error;
@@ -35,6 +37,7 @@ export default function NewTrip() {
     setDraft({ msgs: next, brief });
     setText("");
     setPicks({});
+    setOwn({});
     clearJob(CHAT);
     clearJob(GEN);
     await runJob({
@@ -55,7 +58,14 @@ export default function NewTrip() {
   }
 
   function answer() {
-    const lines = openQs.map((q) => (picks[q.id]?.length ? `${q.question}：${picks[q.id].join("、")}` : "")).filter(Boolean);
+    const lines = openQs
+      .map((q) => {
+        const typed = (own[q.id] || "").trim();
+        // A typed answer replaces the chips for single-choice questions, and adds to them for multi-choice ones.
+        const vals = typed ? (q.allowMultiple ? [...(picks[q.id] || []), typed] : [typed]) : picks[q.id] || [];
+        return vals.length ? `${q.question}：${vals.join("、")}` : "";
+      })
+      .filter(Boolean);
     if (text.trim()) lines.push(text.trim());
     if (lines.length) send(lines.join("\n"));
   }
@@ -118,16 +128,28 @@ export default function NewTrip() {
                         key={o}
                         label={o}
                         on={on}
-                        onPress={() =>
+                        onPress={() => {
                           setPicks((p) => {
                             const cur = p[q.id] || [];
                             return { ...p, [q.id]: on ? cur.filter((x) => x !== o) : q.allowMultiple ? [...cur, o] : [o] };
-                          })
-                        }
+                          });
+                          // Single choice: picking an option closes the typed answer.
+                          if (!q.allowMultiple) setOwn((w) => ({ ...w, [q.id]: null }));
+                        }}
                       />
                     );
                   })}
+                  <Chip label="✏️ 自己填" on={own[q.id] != null} onPress={() => setOwn((o) => ({ ...o, [q.id]: o[q.id] == null ? "" : null }))} />
                 </View>
+                {own[q.id] != null ? (
+                  <Field
+                    value={own[q.id] || ""}
+                    onChangeText={(v) => setOwn((o) => ({ ...o, [q.id]: v }))}
+                    placeholder="输入你的回答"
+                    autoFocus
+                    returnKeyType="done"
+                  />
+                ) : null}
               </View>
             ))}
             <View style={{ flexDirection: "row", gap: 8 }}>
@@ -169,7 +191,7 @@ export default function NewTrip() {
           <View style={{ flex: 1 }}>
             <Field value={text} onChangeText={setText} placeholder={msgs.length ? "补充回答，或直接输入…" : "比如：帮我查查京都有什么好玩的"} onSubmitEditing={() => (openQs.length ? answer() : send(text))} returnKeyType="send" />
           </View>
-          <Btn title="发送" kind="pri" onPress={() => (openQs.length ? answer() : send(text))} disabled={busy || (!text.trim() && !Object.keys(picks).length)} />
+          <Btn title="发送" kind="pri" onPress={() => (openQs.length ? answer() : send(text))} disabled={busy || (!text.trim() && !Object.keys(picks).length && !Object.values(own).some((v) => v?.trim()))} />
         </View>
       )}
     </KeyboardAvoidingView>
