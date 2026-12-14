@@ -27,6 +27,7 @@ export const briefSchema = obj({
   currency: str,
   origin: str,
   adults: num,
+  getThere: str,
 });
 
 export const chatSchema = obj({

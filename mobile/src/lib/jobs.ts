@@ -10,7 +10,8 @@ import { ymd } from "./util";
 type RecResult = Awaited<ReturnType<typeof recommend>>;
 
 export type JobInput =
-  | { kind: "recommend"; destId: string; brief: Brief; chat: ChatMessage[] }
+  /** `market`: the phone's country code, for flight prices. */
+  | { kind: "recommend"; destId: string; brief: Brief; chat: ChatMessage[]; market?: string }
   | { kind: "more"; destId: string; title: string; brief: Brief; exclude: string[]; focus: string }
   | {
       kind: "plan";
@@ -50,10 +51,23 @@ const fromStamp = (s: string) => {
   return new Date(y, m - 1, d, hh || 0, mm || 0, ss || 0);
 };
 
-export function newTrip(id: string, b: Brief, chat: ChatMessage[], done: RecResult): Destination {
+/** Trip dates from the brief (a week from now, 3 days, when not said). */
+export function tripDates(b: Brief) {
   const now = new Date();
   const st = b.startDate || ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7));
   const end = b.endDate || ymd(new Date(+new Date(st + "T12:00:00") + 2 * 864e5));
+  return { st, end };
+}
+
+const MODE: Record<string, string> = { 飞机: "flight", 火车: "train", 高铁: "train", 自驾: "drive", 大巴: "bus" };
+/** Pick the transport option that matches how the user said they want to go. */
+export function pickOption(t: TravelInfo, getThere?: string) {
+  const want = MODE[(getThere || "").trim()];
+  return (want && t.options.find((o) => o.mode === want)?.id) || t.options[0]?.id;
+}
+
+export function newTrip(id: string, b: Brief, chat: ChatMessage[], done: RecResult, travel?: TravelInfo): Destination {
+  const { st, end } = tripDates(b);
   return {
     id,
     kind: "trip",
@@ -77,6 +91,7 @@ export function newTrip(id: string, b: Brief, chat: ChatMessage[], done: RecResu
     },
     plan: null,
     routes: {},
+    ...(travel ? { travel: { ...travel, chosen: pickOption(travel, b.getThere) } } : {}),
     createdAt: Date.now(),
     updatedAt: Date.now(),
   };
@@ -86,8 +101,17 @@ export async function runJobInput(key: string, input: JobInput, o: { onProgress?
   const { onProgress, signal } = o;
   switch (input.kind) {
     case "recommend": {
-      const done = await recommend(key, input.brief, { count: 50, signal, onProgress });
-      return newTrip(input.destId, input.brief, input.chat, done);
+      const b = input.brief;
+      const { st, end } = tripDates(b);
+      // Flights/trains and hotels are looked up at the same time when the user said where they leave from.
+      const wantTravel = !!key && !!(b.origin || "").trim() && b.getThere !== "自驾";
+      const [done, travel] = await Promise.all([
+        recommend(key, b, { count: 50, signal, onProgress }),
+        wantTravel
+          ? searchTravel(key, { brief: b, title: b.destination } as Destination, { origin: b.origin!, adults: b.adults || 2, start: st, end, market: input.market || "US", signal }).catch(() => undefined)
+          : Promise.resolve(undefined),
+      ]);
+      return newTrip(input.destId, b, input.chat, done, travel);
     }
     case "more":
       return recommend(key, input.brief, { exclude: input.exclude, focus: input.focus, count: 12, signal, onProgress });

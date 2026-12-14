@@ -19,6 +19,8 @@ export interface Brief {
   /** Where the trip starts from (for flights/trains); empty if already there. */
   origin?: string;
   adults?: number;
+  /** How the user wants to get there: 飞机 / 火车 / 自驾 / 大巴 (empty = not said). */
+  getThere?: string;
 }
 
 export interface Category {
@@ -57,6 +59,8 @@ export interface Item {
   priceText?: string;
   /** Google's price range for the place, e.g. "CA$20–30", when Google has one. */
   googlePrice?: string;
+  /** Thumbnail: Google photo name or AMap image URL (see photoSource). */
+  photo?: string;
   isFood?: boolean;
   website?: string;
   bookingUrl?: string;

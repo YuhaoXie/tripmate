@@ -16,7 +16,7 @@ const GEN = "recommend:new";
 const CHAT = "chat:new";
 
 export default function NewTrip() {
-  const { aiKey, draft, setDraft, jobs, runJob, startTask, cancelJob, clearJob } = useApp();
+  const { aiKey, region, draft, setDraft, jobs, runJob, startTask, cancelJob, clearJob } = useApp();
   const ins = useSafeAreaInsets();
   const { msgs, brief } = draft;
   const [text, setText] = useState("");
@@ -76,7 +76,7 @@ export default function NewTrip() {
       id: GEN,
       label: `查 ${b.destination || "目的地"}`,
       url: "/new",
-      input: { kind: "recommend", destId: uid(), brief: b, chat: chat.map(({ role, content }) => ({ role, content })) },
+      input: { kind: "recommend", destId: uid(), brief: b, chat: chat.map(({ role, content }) => ({ role, content })), market: (region?.country || "").length === 2 ? region!.country : "US" },
     });
   }
 
@@ -172,7 +172,7 @@ export default function NewTrip() {
               <ActivityIndicator color={C.accent} />
               <Text style={[s.body, { fontWeight: "600", flex: 1 }]}>{gen.status}</Text>
             </View>
-            <Text style={s.small}>联网搜索和整理约 50 个推荐通常需要 2–4 分钟。可以切到别的应用，好了会通知你。</Text>
+            <Text style={s.small}>联网搜索约 50 个推荐（说了出发地的话，同时查机票火车和住宿），通常需要 2–4 分钟。可以切到别的应用，好了会通知你。</Text>
             {gen.searches.slice(-6).map((q, i) => (
               <Text key={i} style={s.small}>
                 🔍 {q}

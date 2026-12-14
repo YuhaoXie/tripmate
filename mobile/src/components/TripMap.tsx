@@ -5,9 +5,11 @@ import { StyleSheet, Text, View } from "react-native";
 import GMapView, { Marker as GMarker, Polyline as GPolyline, PROVIDER_GOOGLE } from "react-native-maps";
 import { KEYS } from "../lib/config";
 import { decodePolyline } from "../lib/geo";
+import { iconFor } from "../lib/icons";
 import type { Base, Category, Item } from "../lib/types";
 import { Btn, s as ks } from "../ui/kit";
 import { C } from "../ui/theme";
+import Thumb from "./Thumb";
 
 export interface MapRoute {
   date: string;
@@ -31,17 +33,19 @@ export interface TripMapProps {
   onFocus: (id: string | null) => void;
 }
 
-function Pin({ color, label, dim, big }: { color: string; label?: string; dim?: boolean; big?: boolean }) {
-  const size = label ? 26 : big ? 18 : 14;
+/** A map pin: the route number on a planned day, otherwise the place's category icon. Selected places are larger. */
+function Pin({ color, label, icon, dim, big }: { color: string; label?: string; icon: string; dim?: boolean; big?: boolean }) {
+  const size = label ? 28 : big ? 34 : 28;
   return (
-    <View style={[st.pin, { width: size, height: size, borderRadius: size, backgroundColor: color, opacity: dim ? 0.35 : 1 }]}>
-      {label ? <Text style={st.pinT}>{label}</Text> : null}
+    <View style={[st.pin, { width: size, height: size, borderRadius: size, backgroundColor: label ? color : "#fff", borderColor: label ? "#fff" : color, borderWidth: big ? 3 : 2, opacity: dim ? 0.35 : 1 }]}>
+      {label ? <Text style={st.pinT}>{label}</Text> : <Text style={{ fontSize: size * 0.5 }}>{icon}</Text>}
     </View>
   );
 }
 
 export default function TripMap(p: TripMapProps) {
   const catColor = useMemo(() => Object.fromEntries(p.categories.map((c) => [c.id, c.color])), [p.categories]);
+  const catBy = useMemo(() => Object.fromEntries(p.categories.map((c) => [c.id, c])), [p.categories]);
   const onRoute = useMemo(() => {
     const m: Record<string, { n: number; color: string }> = {};
     p.routes.forEach((r) => r.order.forEach((id, i) => (m[id] = { n: i + 1, color: r.color })));
@@ -97,16 +101,19 @@ export default function TripMap(p: TripMapProps) {
   const markers = p.items.map((x) => {
     const r = onRoute[x.id];
     const sel = p.selected.includes(x.id);
-    return { x, color: r ? r.color : catColor[x.category] || "#57606a", label: r ? String(r.n) : undefined, dim: p.routes.length > 0 && !r, big: sel };
+    return { x, color: r ? r.color : catColor[x.category] || "#57606a", label: r ? String(r.n) : undefined, icon: iconFor(catBy[x.category], x), dim: p.routes.length > 0 && !r, big: sel };
   });
 
   const callout = focus ? (
-    <View style={st.callout}>
-      <Text style={ks.h2} numberOfLines={1}>{focus.name}</Text>
-      <Text style={ks.small} numberOfLines={2}>{focus.why}</Text>
-      <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
-        <Btn small kind={p.selected.includes(focus.id) ? "plain" : "pri"} title={p.selected.includes(focus.id) ? "取消选择" : "选这个"} onPress={() => p.onToggle(focus.id)} />
-        <Btn small title="关闭" onPress={() => p.onFocus(null)} />
+    <View style={[st.callout, { flexDirection: "row", gap: 12 }]}>
+      <Thumb x={focus} size={84} color={catColor[focus.category]} icon={iconFor(catBy[focus.category], focus)} />
+      <View style={{ flex: 1 }}>
+        <Text style={ks.h2} numberOfLines={1}>{focus.name}</Text>
+        <Text style={ks.small} numberOfLines={2}>{focus.why}</Text>
+        <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+          <Btn small kind={p.selected.includes(focus.id) ? "plain" : "pri"} title={p.selected.includes(focus.id) ? "取消选择" : "选这个"} onPress={() => p.onToggle(focus.id)} />
+          <Btn small title="关闭" onPress={() => p.onFocus(null)} />
+        </View>
       </View>
     </View>
   ) : null;
@@ -143,9 +150,9 @@ export default function TripMap(p: TripMapProps) {
             <AMarker
               key={m.x.id + (m.label || "") + (m.big ? "s" : "") + (m.dim ? "d" : "")}
               position={{ latitude: m.x.lat, longitude: m.x.lng }}
-              cacheKey={`${m.color}-${m.label || ""}-${m.dim ? 1 : 0}-${m.big ? 1 : 0}`}
+              cacheKey={`${m.color}-${m.label || ""}-${m.icon}-${m.dim ? 1 : 0}-${m.big ? 1 : 0}`}
               onMarkerPress={() => p.onFocus(m.x.id)}>
-              <Pin color={m.color} label={m.label} dim={m.dim} big={m.big} />
+              <Pin color={m.color} label={m.label} icon={m.icon} dim={m.dim} big={m.big} />
             </AMarker>
           ))}
           {p.base ? (
@@ -181,7 +188,7 @@ export default function TripMap(p: TripMapProps) {
               e.stopPropagation?.();
               p.onFocus(m.x.id);
             }}>
-            <Pin color={m.color} label={m.label} dim={m.dim} big={m.big} />
+            <Pin color={m.color} label={m.label} icon={m.icon} dim={m.dim} big={m.big} />
           </GMarker>
         ))}
         {p.base ? (

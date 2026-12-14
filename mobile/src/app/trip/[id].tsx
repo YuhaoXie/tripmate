@@ -2,14 +2,16 @@
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
-import { memo, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Linking, Modal, Platform, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Alert, FlatList, Linking, Modal, Platform, Pressable, ScrollView, Switch, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import TravelTab from "../../components/TravelTab";
+import Thumb from "../../components/Thumb";
+import TravelSection from "../../components/TravelSection";
 import TripMap, { type MapRoute } from "../../components/TripMap";
 import { travelExtra } from "../../lib/travel";
 import { makeSignal } from "../../lib/ai";
 import { modeLabel } from "../../lib/geo";
+import { iconFor } from "../../lib/icons";
 import { isEnded, linksFor, openLink, priceLabel, ratingLabel } from "../../lib/links";
 import { exportPdf, planHtml, recsHtml } from "../../lib/pdf";
 import { planRoutes } from "../../lib/pipeline";
@@ -33,8 +35,11 @@ export default function Trip() {
   const d = list.find((x) => x.id === id);
   const ins = useSafeAreaInsets();
   const isNow = list.find((x) => x.id === id)?.kind === "now";
-  const [tab, setTab] = useState<"list" | "map" | "plan" | "travel">(isNow ? "plan" : "list");
+  const [tab, setTab] = useState<"list" | "plan">(isNow ? "plan" : "list");
   const [focus, setFocus] = useState<string | null>(null);
+  // A pin tapped on the map: scroll the list to that place.
+  const [scrollTo, setScrollTo] = useState<{ id: string; n: number } | null>(null);
+  const { height } = useWindowDimensions();
   const [dayView, setDayView] = useState("all");
   const [pdfBusy, setPdfBusy] = useState(false);
 
@@ -84,22 +89,39 @@ export default function Trip() {
         </View>
         <Seg
           value={tab}
-          options={isNow ? [["plan", "路线"], ["map", "地图"], ["list", `全部地点 ${d.items.length}`]] : [["list", `推荐 ${d.selection.ids.length ? "✓" + d.selection.ids.length : d.items.length}`], ["map", "地图"], ["travel", "交通住宿"], ["plan", "日程"]]}
+          options={isNow ? [["plan", "路线"], ["list", `地图和地点 ${d.items.length}`]] : [["list", `推荐和地图 ${d.selection.ids.length ? "✓" + d.selection.ids.length : d.items.length}`], ["plan", "日程"]]}
           onChange={setTab}
         />
       </View>
       <View style={{ flex: 1, marginTop: 8 }}>
-        {tab === "list" && <Recs d={d} set={set} toggle={toggle} onShow={(iid) => { setFocus(iid); setTab("map"); }} />}
-        {tab === "map" && <MapTab d={d} provider={mapProvider} focus={focus} setFocus={setFocus} toggle={toggle} dayView={dayView} setDayView={setDayView} />}
-        {tab === "travel" && <TravelTab d={d} onPlan={() => setTab("plan")} />}
-        {tab === "plan" && <PlanTab d={d} set={set} onShowDay={(date) => { setDayView(date); setTab("map"); }} onPdf={() => pdf("plan")} />}
+        {tab === "list" && (
+          <View style={{ flex: 1 }}>
+            {/* The map stays in the top part; the list below scrolls on its own. */}
+            <View style={{ height: Math.round(height * 0.4), borderBottomWidth: 1, borderColor: C.line }}>
+              <MapTab
+                d={d}
+                provider={mapProvider}
+                focus={focus}
+                setFocus={(iid) => {
+                  setFocus(iid);
+                  if (iid) setScrollTo((s0) => ({ id: iid, n: (s0?.n || 0) + 1 }));
+                }}
+                toggle={toggle}
+                dayView={dayView}
+                setDayView={setDayView}
+              />
+            </View>
+            <Recs d={d} set={set} toggle={toggle} focus={focus} scrollTo={scrollTo} onShow={setFocus} />
+          </View>
+        )}
+        {tab === "plan" && <PlanTab d={d} set={set} onShowDay={(date) => { setDayView(date); setTab("list"); }} onPdf={() => pdf("plan")} />}
       </View>
     </View>
   );
 }
 
 // ------------------------------------------------------------------ recommendations
-const ItemCard = memo(function ItemCard(p: { x: Item; on: boolean; color: string; catName: string; brief: Brief; onToggle: () => void; onShow: () => void }) {
+const ItemCard = memo(function ItemCard(p: { x: Item; on: boolean; focused?: boolean; color: string; catName: string; icon: string; brief: Brief; onToggle: () => void; onShow: () => void }) {
   const { x } = p;
   const [open, setOpen] = useState(false);
   const meta = [
@@ -122,7 +144,7 @@ const ItemCard = memo(function ItemCard(p: { x: Item; on: boolean; color: string
     ["地址", x.address],
   ].filter(([, v]) => v);
   return (
-    <Card style={[{ flexDirection: "row", gap: 12, padding: 12 }, p.on && { borderColor: C.ink }]}>
+    <Card style={[{ flexDirection: "row", gap: 12, padding: 12 }, p.on && { borderColor: C.ink }, p.focused && { borderColor: C.accent, borderWidth: 2 }]}>
       <Pressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked: p.on }}
@@ -133,12 +155,15 @@ const ItemCard = memo(function ItemCard(p: { x: Item; on: boolean; color: string
         {p.on ? <Text style={{ color: "#fff", fontWeight: "700" }}>✓</Text> : null}
       </Pressable>
       <View style={{ flex: 1, gap: 4 }}>
-        <Pressable onPress={p.onShow}>
-          <Text style={[s.body, { fontWeight: "700", fontSize: 16 }]}>
-            {x.name} {x.localName ? <Text style={s.small}>{x.localName}</Text> : null}
-          </Text>
+        <Pressable onPress={p.onShow} style={{ flexDirection: "row", gap: 10 }}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={[s.body, { fontWeight: "700", fontSize: 16 }]}>
+              {x.name} {x.localName ? <Text style={s.small}>{x.localName}</Text> : null}
+            </Text>
+            <Text style={s.body}>{x.why}</Text>
+          </View>
+          <Thumb x={x} color={p.color} icon={p.icon} />
         </Pressable>
-        <Text style={s.body}>{x.why}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
           {priceLabel(x, p.brief.currency) ? <Text style={[s.small, { color: C.ink }]}>{priceLabel(x, p.brief.currency)}</Text> : null}
           {x.googlePrice ? <Text style={s.small}>参考价位 {x.googlePrice}</Text> : null}
@@ -170,7 +195,8 @@ const ItemCard = memo(function ItemCard(p: { x: Item; on: boolean; color: string
   );
 });
 
-function Recs({ d, set, toggle, onShow }: { d: Destination; set: (p: Partial<Destination>) => void; toggle: (id: string) => void; onShow: (id: string) => void }) {
+function Recs({ d, set, toggle, onShow, focus, scrollTo }: { d: Destination; set: (p: Partial<Destination>) => void; toggle: (id: string) => void; onShow: (id: string) => void; focus: string | null; scrollTo: { id: string; n: number } | null }) {
+  const listRef = useRef<FlatList<Item>>(null);
   const { aiKey, jobs, startTask, clearJob, patch } = useApp();
   const ins = useSafeAreaInsets();
   const [cat, setCat] = useState("all");
@@ -187,6 +213,12 @@ function Recs({ d, set, toggle, onShow }: { d: Destination; set: (p: Partial<Des
       (!q || (x.name + x.localName + x.why + x.area + x.details.what).toLowerCase().includes(q.toLowerCase())),
   );
 
+  useEffect(() => {
+    if (!scrollTo) return;
+    const i = shown.findIndex((x) => x.id === scrollTo.id);
+    if (i >= 0) listRef.current?.scrollToIndex({ index: i, animated: true, viewPosition: 0 });
+  }, [scrollTo]);
+
   const moreJob = jobs[`more:${d.id}`];
   const busy = moreJob && !moreJob.error ? moreJob.searches.length ? "搜索：" + moreJob.searches[moreJob.searches.length - 1] : moreJob.status : "";
   function addMore() {
@@ -202,8 +234,14 @@ function Recs({ d, set, toggle, onShow }: { d: Destination; set: (p: Partial<Des
 
   return (
     <FlatList
+      ref={listRef}
+      style={{ flex: 1 }}
       data={shown}
       keyExtractor={(x) => x.id}
+      onScrollToIndexFailed={(e) => {
+        listRef.current?.scrollToOffset({ offset: e.averageItemLength * e.index, animated: false });
+        setTimeout(() => listRef.current?.scrollToIndex({ index: e.index, animated: true, viewPosition: 0 }), 300);
+      }}
       initialNumToRender={8}
       windowSize={7}
       contentContainerStyle={{ padding: 14, paddingBottom: 40 + ins.bottom, gap: 10 }}
@@ -215,7 +253,7 @@ function Recs({ d, set, toggle, onShow }: { d: Destination; set: (p: Partial<Des
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
             <Chip label={`全部 ${d.items.length}`} on={cat === "all"} onPress={() => setCat("all")} />
             {d.categories.map((c) => (
-              <Chip key={c.id} color={c.color} label={`${c.name} ${d.items.filter((x) => x.category === c.id).length}`} on={cat === c.id} onPress={() => setCat(c.id)} />
+              <Chip key={c.id} color={c.color} label={`${iconFor(c)} ${c.name} ${d.items.filter((x) => x.category === c.id).length}`} on={cat === c.id} onPress={() => setCat(c.id)} />
             ))}
             <Chip label={`已选 ${sel.length}`} on={cat === "sel"} onPress={() => setCat("sel")} />
             {endedN > 0 ? <Chip label={`显示已结束 ${endedN}`} on={showEnded} onPress={() => setShowEnded(!showEnded)} /> : null}
@@ -227,8 +265,10 @@ function Recs({ d, set, toggle, onShow }: { d: Destination; set: (p: Partial<Des
         <ItemCard
           x={x}
           on={sel.includes(x.id)}
+          focused={focus === x.id}
           color={catBy[x.category]?.color || "#57606a"}
           catName={catBy[x.category]?.name || ""}
+          icon={iconFor(catBy[x.category], x)}
           brief={d.brief}
           onToggle={() => toggle(x.id)}
           onShow={() => onShow(x.id)}
@@ -448,6 +488,8 @@ function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partia
           {busy ? <Text style={s.small}>{busy}</Text> : null}
         </Card>
       ) : (
+      <>
+      <TravelSection d={d} />
       <Card style={{ gap: 12 }}>
         <Text style={s.h2}>
           规划日程 <Text style={s.small}>已选 {sel.ids.length} 项{totalCost ? ` · 约 ${Math.round(totalCost)} ${d.brief.currency}/人` : ""}</Text>
@@ -467,7 +509,7 @@ function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partia
           <Btn title="定位" onPress={findBase} disabled={!!busy} />
         </View>
         {sel.base ? <Text style={s.small}>住处：{sel.base.name}（{sel.base.address}）</Text> : null}
-        {travelExtra(d) ? <Text style={s.small}>已选交通：{travelExtra(d).replace(/^；交通：/, "")}</Text> : <Text style={s.small}>还没选大交通？在“交通住宿”里查好航班或火车，排日程时会按到达和离开的时间安排。</Text>}
+        {travelExtra(d) ? <Text style={s.small}>会按上面选的交通安排第一天和最后一天。</Text> : null}
         <Field label="给 AI 的额外要求（可不填）" value={sel.extra} onChangeText={(v) => setSel({ extra: v })} placeholder="比如：第一天下午才到；晚餐想吃得好一点" maxLength={300} />
         {sel.mode === "drive" && !mainland ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -486,6 +528,7 @@ function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partia
         {!sel.ids.length ? <Text style={s.small}>先在“推荐”里勾选想去的地方。</Text> : null}
         {err ? <Text style={{ color: C.bad }}>{err}</Text> : null}
       </Card>
+      </>
       )}
 
       {d.plan ? (

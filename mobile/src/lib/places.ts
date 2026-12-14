@@ -19,6 +19,8 @@ export interface PlaceHit {
   priceMid?: number;
   status?: string;
   cityCode?: string;
+  /** Google: photo resource name ("places/…/photos/…"); AMap: an image URL. */
+  photo?: string;
   source: "google" | "amap";
 }
 
@@ -33,7 +35,7 @@ async function google(query: string, bias?: { lat: number; lng: number }): Promi
   if (!KEYS.googleRest) return null;
   const fields = [
     "places.id", "places.displayName", "places.formattedAddress", "places.location", "places.googleMapsUri", "places.businessStatus",
-    "places.rating", "places.userRatingCount", "places.websiteUri", "places.priceLevel", "places.priceRange",
+    "places.rating", "places.userRatingCount", "places.websiteUri", "places.priceLevel", "places.priceRange", "places.photos",
   ];
   const body: any = { textQuery: query, languageCode: "zh-CN", pageSize: 1 };
   if (bias && isFinite(bias.lat) && isFinite(bias.lng) && (bias.lat || bias.lng))
@@ -60,6 +62,7 @@ async function google(query: string, bias?: { lat: number; lng: number }): Promi
     ratingCount: p.userRatingCount,
     website: p.websiteUri,
     status: p.businessStatus,
+    photo: p.photos?.[0]?.name,
     ...(a !== undefined || b !== undefined
       ? { price: `${cur} ${a ?? ""}${b !== undefined ? "–" + b : "+"}`.trim(), priceMid: a !== undefined && b !== undefined ? (a + b) / 2 : a ?? b }
       : p.priceLevel in LEVEL
@@ -72,7 +75,7 @@ async function google(query: string, bias?: { lat: number; lng: number }): Promi
 /** AMap Web Service POI search (richer: rating and 人均 cost). Needs the AMap Web key. */
 async function amapWeb(query: string, city: string, bias?: { lat: number; lng: number }): Promise<PlaceHit | null> {
   if (!KEYS.amapWeb) return null;
-  const q = new URLSearchParams({ key: KEYS.amapWeb, keywords: query, region: city, page_size: "1", show_fields: "business" });
+  const q = new URLSearchParams({ key: KEYS.amapWeb, keywords: query, region: city, page_size: "1", show_fields: "business,photos" });
   if (bias && bias.lat) q.set("location", `${bias.lng.toFixed(6)},${bias.lat.toFixed(6)}`);
   const r = await fetch(`https://restapi.amap.com/v5/place/text?${q}`);
   if (!r.ok) return null;
@@ -93,8 +96,19 @@ async function amapWeb(query: string, city: string, bias?: { lat: number; lng: n
     price: cost ? `人均 ¥${cost}` : undefined,
     priceMid: cost,
     cityCode: p.citycode,
+    photo: Array.isArray(p.photos) && p.photos[0]?.url ? String(p.photos[0].url).replace(/^http:/, "https:") : undefined,
     source: "amap",
   };
+}
+
+/** A thumbnail for a place photo (Google photos need this app's key and headers; AMap photos are plain URLs). */
+export function photoSource(photo: string | undefined, width = 240): { uri: string; headers?: Record<string, string> } | null {
+  if (!photo) return null;
+  if (/^https?:/.test(photo)) return { uri: photo };
+  if (!KEYS.googleRest) return null;
+  const h = googleHeaders();
+  delete h["X-Goog-Api-Key"];
+  return { uri: `https://places.googleapis.com/v1/${photo}/media?maxWidthPx=${width}&key=${KEYS.googleRest}`, headers: h };
 }
 
 /** AMap native SDK search (uses the Android key; no Web key needed). */
