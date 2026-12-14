@@ -54,7 +54,6 @@ const config: ExpoConfig = {
     ignavKey: env.IGNAV_API_KEY || "",
     certSha1: env.TRIPMATE_CERT_SHA1 || "",
     buildNumber: env.TRIPMATE_BUILD || "",
-    defaultDeepseekKey: env.TRIPMATE_DEFAULT_DEEPSEEK_KEY || "",
   },
 };
 

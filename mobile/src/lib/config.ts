@@ -11,7 +11,6 @@ export const KEYS = {
   hasAmapAndroid: !!extra.hasAmapAndroidKey,
   ignav: extra.ignavKey || "",
   certSha1: (extra.certSha1 || "").replace(/:/g, "").toUpperCase(),
-  defaultDeepseek: extra.defaultDeepseekKey || "",
 };
 export const PACKAGE = "com.yuhaoxie.tripmate";
 

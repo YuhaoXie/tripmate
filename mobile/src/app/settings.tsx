@@ -7,7 +7,6 @@ import { useState } from "react";
 import { Alert, Linking, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MODEL, providerOf } from "../lib/ai";
-import { KEYS } from "../lib/config";
 import { CURRENT_VERSION, hasUpdate, useUpdate } from "../lib/update";
 import type { Destination } from "../lib/types";
 import { useApp } from "../state";
@@ -58,7 +57,7 @@ export default function SettingsScreen() {
         <Text style={s.small}>
           追问、推荐和排日程由 AI 完成，直接从手机调用。填 DeepSeek 密钥（sk- 开头）或 Claude 密钥（sk-ant- 开头）。密钥只保存在这台手机上。
         </Text>
-        <Field value={key} onChangeText={setKey} placeholder={KEYS.defaultDeepseek ? "（已内置一个密钥，可不填）" : "sk-..."} secureTextEntry={!show} autoCapitalize="none" autoCorrect={false} />
+        <Field value={key} onChangeText={setKey} placeholder="sk-..." secureTextEntry={!show} autoCapitalize="none" autoCorrect={false} />
         {!ok ? <Text style={{ color: C.bad }}>格式看起来不对，密钥应以 sk- 开头。</Text> : k ? <Text style={{ color: C.ok }}>识别为 {providerOf(k) === "anthropic" ? "Claude" : "DeepSeek"}（模型 {MODEL[providerOf(k)]}）</Text> : null}
         <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
           <Btn small title={show ? "隐藏" : "显示"} onPress={() => setShow(!show)} />

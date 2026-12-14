@@ -24,7 +24,6 @@
 | `AMAP_ANDROID_KEY` | 高德 Android 地图 SDK Key | 国内用户需要 |
 | `AMAP_WEB_KEY` | 高德 Web 服务 Key（国内地点评分/人均、路线、PDF 地图） | 建议 |
 | `IGNAV_API_KEY` | 实时机票价格（ignav.com，前 1000 次免费，之后每 1000 次 2 美元）；不填就用 AI 查的参考班次 | 可选 |
-| `TRIPMATE_DEFAULT_DEEPSEEK_KEY` | 内置一个 DeepSeek 密钥，朋友装了就能用（APK 里可被提取） | 可选 |
 
 签名证书指纹（申请 Google/高德 Key 时要填）：
 

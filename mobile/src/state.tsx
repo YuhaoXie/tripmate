@@ -182,7 +182,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       replaceAll: setList,
       settings,
       setSettings,
-      aiKey: settings.aiKey.trim() || KEYS.defaultDeepseek,
+      aiKey: settings.aiKey.trim(),
       region,
       mapProvider: settings.map === "auto" ? auto : settings.map,
       jobs,

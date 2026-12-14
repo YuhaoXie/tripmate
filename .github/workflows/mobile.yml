@@ -23,7 +23,6 @@ jobs:
       AMAP_ANDROID_KEY: ${{ secrets.AMAP_ANDROID_KEY }}
       AMAP_WEB_KEY: ${{ secrets.AMAP_WEB_KEY }}
       IGNAV_API_KEY: ${{ secrets.IGNAV_API_KEY }}
-      TRIPMATE_DEFAULT_DEEPSEEK_KEY: ${{ secrets.TRIPMATE_DEFAULT_DEEPSEEK_KEY }}
       TRIPMATE_KEYSTORE_PASSWORD: ${{ secrets.TRIPMATE_KEYSTORE_PASSWORD }}
       # Becomes the APK versionCode and the build number the in-app updater compares against.
       TRIPMATE_BUILD: ${{ github.run_number }}
