@@ -1,0 +1,54 @@
+shot 1-home
+tap '规划一次旅行' at 160,343
+shot 2-new
+shot 2b-keyboard
+tap '帮我查查京都有什么好玩的' at 115,282
+shot 3-questions
+tap '跳过，直接推荐' at 225,514
+shot 4-recs
+tap '选择 ' at 41,608
+tap '选择 ' at 41,493
+tap '选择 ' at 41,389
+tap '选择 ' at 41,616
+shot 5-selected
+shot 6-map
+tap '日程' at 231,98
+NOT FOUND 'AI 规划日程'
+tap 'AI 规划日程' at 160,563
+shot 7-plan
+shot 8-plan-scrolled
+tap '查交通和住宿' at 160,413
+shot 8b-travel
+tap '导出 PDF' at 202,50
+shot 9-pdf-menu
+NOT FOUND '日程'
+tap '推荐清单' at 76,384
+shot 10-pdf-share
+tap '‹' at 29,49
+tap '设置' at 275,55
+tap '高德' at 160,540
+shot 11-amap-consent
+tap '同意并继续' at 220,427
+tap '完成' at 275,57
+tap '蒙特利尔' at 135,524
+tap '推荐和地图' at 88,98
+shot 12-amap-map
+tap '所有天' at 48,146
+shot 13-amap-routes
+tap '现在去哪玩' at 160,205
+NOT FOUND 'While using the app'
+now screen texts: ‹ 返回 | 现在去哪玩 | &#128205; 你在哪里 | 定位超时（可能在室内或没开定位服务）。可以直接输入你在哪里。 | 输入你在哪里（街道 + 城市） | 重新定位 | 什么时候出发 | 现在 | 30 分钟后 | 1 小时后 | 傍晚 6 点（已过） | 晚上 8 点（已过） | 玩多久 | 1–2 小时 | 2–3 小时 | 半天 | 一整晚 | 想做什么（可多选，不选就都推荐） | 吃饭 | 咖啡甜品 | 景点打卡 | 逛街市集 | 散步看风景 | 看展博物馆 | 夜生活/小酒馆
+shot 20-now-questions
+typing a place, field hits: [('输入你在哪里（街道 + 城市）', '', 107, 208)]
+shot 20b-typed
+after typing: ‹ 返回 | 现在去哪玩 | &#128205; 你在哪里 | 定位超时（可能在室内或没开定位服务）。可以直接输入你在哪里。 | Place des Arts Montreal | 确定 | 什么时候出发 | 现在 | 30 分钟后 | 1 小时后 | 傍晚 6 点（已过） | 晚上 8 点（已过） | 玩多久 | 1–2 小时 | 2–3 小时 | 半天 | 一整晚 | 想做什么（可多选，不选就都推荐） | 吃饭 | 咖啡甜品 | 景点打卡 | 逛街市集 | 散步看风景 | 看展博物馆 | 夜生活/小酒馆
+tap '确定' at 254,208
+after confirm: ‹ 返回 | 现在去哪玩 | &#128205; 你在哪里 | Place des Arts，175 Rue Sainte-Catherine Ouest | Place des Arts Montreal | 确定 | 什么时候出发 | 现在 | 30 分钟后 | 1 小时后 | 傍晚 6 点（已过） | 晚上 8 点（已过） | 玩多久 | 1–2 小时 | 2–3 小时 | 半天 | 一整晚 | 想做什么（可多选，不选就都推荐） | 吃饭 | 咖啡甜品 | 景点打卡 | 逛街市集 | 散步看风景 | 看展博物馆 | 夜生活/小酒馆
+shot 20c-located
+tap '给我一条路线' at 160,545
+shot 21-now-route
+NOT FOUND '换一个'
+shot 22-now-swap
+NOT FOUND '地图和地点'
+shot 23-now-map
+shot 24-update
