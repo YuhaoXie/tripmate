@@ -86,7 +86,12 @@ if not any(n[0] == "日程" for n in nodes()):  # the app closed (e.g. a map cra
     shot("6b-reopened")
     tap("蒙特利尔", exact=True, wait=3)
 tap("日程", exact=True, wait=2)
-tap("AI 规划日程", wait=6)
+# The button is below the fold on small screens: scroll until it shows.
+for _ in range(3):
+    if tap("AI 规划日程", wait=6):
+        break
+    adb("shell", "input", "swipe", "160", "560", "160", "200", "400")
+    time.sleep(1)
 shot("7-plan")
 adb("shell", "input", "swipe", "160", "560", "160", "120", "400")
 time.sleep(2)
