@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { router } from "expo-router";
 import { Alert, AppState, Platform } from "react-native";
-import { makeSignal } from "./lib/ai";
+import { makeSignal, setRetryListener } from "./lib/ai";
 import { keepAlive, release } from "./lib/background";
 import { ensurePermission, notify } from "./lib/notify";
 import type { Progress } from "./lib/pipeline";
@@ -135,6 +135,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (activeCount() === 0) release();
     }
   }, [alertUser]);
+  useEffect(() => {
+    setRetryListener(() => {
+      const msg = AppState.currentState === "active" ? "网络断了一下，正在重新连接…" : "网络断了一下，回到 TripMate 后会自动继续…";
+      for (const j of Object.values(jobsRef.current)) if (!j.error && j.id !== "update") putJob(j.id, { ...j, status: msg });
+    });
+    return () => {
+      setRetryListener(undefined);
+    };
+  }, []);
   const cancelJob = useCallback((id: string) => signals.current[id]?.abort(), []);
   const clearJob = useCallback((id: string) => putJob(id, null), []);
 

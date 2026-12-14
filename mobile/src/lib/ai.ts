@@ -2,6 +2,8 @@
 // The app calls the AI directly with the user's own key (no server). Streaming is read with
 // XMLHttpRequest progress events, which React Native supports, so long jobs show live progress.
 
+import { AppState } from "react-native";
+
 export type Provider = "deepseek" | "anthropic";
 export const providerOf = (key: string): Provider => (key.startsWith("sk-ant-") ? "anthropic" : "deepseek");
 
@@ -57,9 +59,66 @@ export interface CallOptions {
   onText?: (chars: number) => void;
   onToolUse?: (block: Block) => void;
   signal?: { aborted: boolean; onabort?: () => void };
+  /** Called before retrying after a dropped connection (attempt = 1, 2, …). */
+  onRetry?: (attempt: number) => void;
 }
 
-export function callMessages(opts: CallOptions): Promise<Message> {
+/**
+ * One Messages call, retried when the connection drops. Android can cut a long streaming request while the app is in
+ * the background (power saving, switching networks); instead of failing, wait until the app is back in front (or a
+ * short while) and start the request again.
+ */
+export async function callMessages(opts: CallOptions): Promise<Message> {
+  const MAX = 4;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await callOnce(opts);
+    } catch (e: any) {
+      const retryable = e instanceof AIError && (e.status === 0 || e.status === 429 || e.status >= 500);
+      if (!retryable || attempt >= MAX || opts.signal?.aborted) throw e;
+      opts.onRetry?.(attempt);
+      retryListener?.(attempt);
+      await waitForNetwork(attempt * 3000, opts.signal);
+      if (opts.signal?.aborted) throw new AIError("已取消", -1);
+    }
+  }
+}
+
+let retryListener: ((attempt: number) => void) | undefined;
+/** App-wide hook so running jobs can say that they are reconnecting. */
+export const setRetryListener = (f: typeof retryListener) => (retryListener = f);
+
+/** Wait a little; if the app is in the background, wait until it comes back to the front (at most 10 minutes). */
+function waitForNetwork(ms: number, signal?: CallOptions["signal"]) {
+  return new Promise<void>((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      sub?.remove();
+      clearTimeout(t1);
+      clearTimeout(t2);
+      resolve();
+    };
+    let sub: { remove: () => void } | undefined;
+    let t2: ReturnType<typeof setTimeout> | undefined;
+    const t1 = setTimeout(() => {
+      if (AppState.currentState === "active") return finish();
+      // Still in the background: try again once the app is opened, or after a while anyway.
+      sub = AppState.addEventListener("change", (s) => s === "active" && setTimeout(finish, 1000));
+      t2 = setTimeout(finish, 10 * 60 * 1000);
+    }, ms);
+    if (signal) {
+      const prev = signal.onabort;
+      signal.onabort = () => {
+        prev?.();
+        finish();
+      };
+    }
+  });
+}
+
+function callOnce(opts: CallOptions): Promise<Message> {
   const p = providerOf(opts.key);
   const base = baseOverride || (globalThis as any).__TRIPMATE_AI_BASE__;
   const url = base ? String(base).replace(/\/$/, "") + "/v1/messages" : ENDPOINT[p];
