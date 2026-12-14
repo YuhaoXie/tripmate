@@ -59,7 +59,9 @@ export default function TripMap(p: TripMapProps) {
   // (opening the map, switching day), never when a place is (de)selected, so the user's zoom is kept.
   const routeKey = p.routes.map((r) => r.date + ":" + r.order.join(",")).join("|");
   const fitPts = useMemo(() => {
-    const ids = p.routes.length ? p.routes.flatMap((r) => r.order) : p.items.map((x) => x.id);
+    // Without routes, fit the places in town: day trips far away would zoom the map out to a whole region.
+    const town = p.items.filter((x) => !x.isDayTrip);
+    const ids = p.routes.length ? p.routes.flatMap((r) => r.order) : (town.length ? town : p.items).map((x) => x.id);
     const pts = p.items.filter((x) => ids.includes(x.id)).map((x) => ({ latitude: x.lat, longitude: x.lng }));
     if (p.base) pts.push({ latitude: p.base.lat, longitude: p.base.lng });
     return pts.length ? pts : [{ latitude: p.center.lat, longitude: p.center.lng }];
@@ -81,8 +83,8 @@ export default function TripMap(p: TripMapProps) {
     if (!mapReady) return;
     const t = setTimeout(() => {
       if (p.provider === "google")
-        gRef.current?.fitToCoordinates(fitPts, { edgePadding: { top: 60, bottom: 160, left: 40, right: 40 }, animated: true });
-      else aRef.current?.fitToCoordinates?.(fitPts, { paddingPx: 80, maxZoom: 16, singlePointZoom: 14, duration: 400 })?.catch?.(() => {});
+        gRef.current?.fitToCoordinates(fitPts, { edgePadding: { top: 40, bottom: 40, left: 30, right: 30 }, animated: true });
+      else aRef.current?.fitToCoordinates?.(fitPts, { paddingPx: 40, maxZoom: 16, singlePointZoom: 14, duration: 400 })?.catch?.(() => {});
     }, 250);
     return () => clearTimeout(t);
   }, [fitPts, mapReady, p.provider]);

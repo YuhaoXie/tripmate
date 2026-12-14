@@ -4,7 +4,7 @@ import { Image, Text, View } from "react-native";
 import { findPhoto } from "../lib/photos";
 import type { Item } from "../lib/types";
 
-type P = Pick<Item, "name" | "localName" | "photo" | "website" | "isFood">;
+type P = Pick<Item, "name" | "localName" | "photo" | "website" | "isFood" | "searchQuery">;
 
 export default function Thumb({ x, size = 76, color = "#57606a", icon }: { x: P; size?: number; color?: string; icon?: string }) {
   const [uri, setUri] = useState("");

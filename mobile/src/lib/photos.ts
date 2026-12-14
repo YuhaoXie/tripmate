@@ -82,6 +82,28 @@ async function ogImage(site: string): Promise<string> {
   }
 }
 
+/** Search Wikipedia; accept the top hit only if its title clearly is this place (most of the name's words in it). */
+async function wikiSearch(lang: string, query: string, name: string): Promise<string> {
+  const words = (s: string, strip = true) =>
+    (strip ? s.replace(/[（(].*?[)）]/g, " ") : s)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .flatMap((w) => (/[\u3040-\u9fff]/.test(w) ? [...w] : [w]))
+      .filter((w) => w.length >= (/[\u3040-\u9fff]/.test(w) ? 1 : 3));
+  const want = words(name);
+  if (want.length < 2) return "";
+  const q = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&list=search&srlimit=1&srsearch=${encodeURIComponent(query)}`;
+  const r = await get(q);
+  if (!r?.ok) return "";
+  const j: any = await r.json().catch(() => null);
+  const title: string = j?.query?.search?.[0]?.title || "";
+  const have = new Set(words(title, false));
+  const hit = want.filter((w) => have.has(w)).length / want.length;
+  return hit >= 0.65 ? wiki(lang, title) : "";
+}
+
 /** The article under the place's local name: Japanese / Korean names on their own Wikipedia, others on English then French. */
 async function localWiki(name?: string): Promise<string> {
   if (!name?.trim()) return "";
@@ -92,7 +114,7 @@ async function localWiki(name?: string): Promise<string> {
 }
 
 /** The picture's URL, or "" when none was found. */
-export async function findPhoto(x: Pick<Item, "name" | "localName" | "photo" | "website" | "isFood">): Promise<string> {
+export async function findPhoto(x: Pick<Item, "name" | "localName" | "photo" | "website" | "isFood" | "searchQuery">): Promise<string> {
   if (x.photo && /^https?:/.test(x.photo)) return x.photo;
   const key = `${x.name}|${x.localName || ""}|${x.website || ""}`;
   const c = await load();
@@ -101,7 +123,13 @@ export async function findPhoto(x: Pick<Item, "name" | "localName" | "photo" | "
   const p = slot(async () => {
     let url = "";
     // Restaurants and shops rarely have a Wikipedia article; their own website shows them best.
-    if (!x.isFood) url = (await wiki("zh", x.name)) || (await localWiki(x.localName));
+    if (!x.isFood) {
+      url = (await wiki("zh", x.name)) || (await localWiki(x.localName));
+      // Not an exact article title: one search, by the local name (English/French) or the Chinese name.
+      const local = x.localName && !/[\u3040-\u9fff\uac00-\ud7af]/.test(x.localName) ? x.localName : "";
+      if (!url && local) url = await wikiSearch("en", `${local} ${x.searchQuery || ""}`.trim(), local);
+      if (!url) url = await wikiSearch("zh", x.name, x.name);
+    }
     if (!url && x.website) url = await ogImage(x.website);
     if (!url && x.isFood) url = await wiki("zh", x.name);
     remember(key, url);
