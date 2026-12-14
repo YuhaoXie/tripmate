@@ -25,6 +25,8 @@ jobs:
       IGNAV_API_KEY: ${{ secrets.IGNAV_API_KEY }}
       TRIPMATE_DEFAULT_DEEPSEEK_KEY: ${{ secrets.TRIPMATE_DEFAULT_DEEPSEEK_KEY }}
       TRIPMATE_KEYSTORE_PASSWORD: ${{ secrets.TRIPMATE_KEYSTORE_PASSWORD }}
+      # Becomes the APK versionCode and the build number the in-app updater compares against.
+      TRIPMATE_BUILD: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -90,5 +92,7 @@ jobs:
           tag_name: app-v${{ github.run_number }}
           name: TripMate App ${{ github.run_number }}
           files: out/TripMate.apk
-          body: 下载 TripMate.apk，在安卓手机上安装即可。
+          # Shown in the app's update screen. Edit mobile/RELEASE_NOTES.md with each change.
+          body_path: mobile/RELEASE_NOTES.md
+          make_latest: true
 

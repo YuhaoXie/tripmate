@@ -168,6 +168,10 @@ adb("shell", "input", "keyevent", "4")
 time.sleep(1)
 tap("地图", exact=True, wait=10)
 shot("23-now-map")
+# Update screen: open it from settings.
+adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "tripmate:///update", "com.yuhaoxie.tripmate")
+time.sleep(8)
+shot("24-update")
 
 with open(os.path.join(OUT, "logcat.txt"), "wb") as f:
     adb("logcat", "-d", "-b", "crash", out=f)

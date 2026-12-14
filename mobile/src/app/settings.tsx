@@ -8,6 +8,7 @@ import { Alert, Linking, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MODEL, providerOf } from "../lib/ai";
 import { KEYS } from "../lib/config";
+import { CURRENT_VERSION, hasUpdate, useUpdate } from "../lib/update";
 import type { Destination } from "../lib/types";
 import { useApp } from "../state";
 import { Btn, Card, Field, Seg, s } from "../ui/kit";
@@ -18,6 +19,7 @@ export default function SettingsScreen() {
   const ins = useSafeAreaInsets();
   const [key, setKey] = useState(settings.aiKey);
   const [show, setShow] = useState(false);
+  const upd = useUpdate();
   const k = key.trim();
   const ok = !k || /^sk-[A-Za-z0-9_\-]{16,}$/.test(k);
 
@@ -81,6 +83,15 @@ export default function SettingsScreen() {
           <Btn small title="备份到文件" onPress={backup} disabled={!list.length} />
           <Btn small title="从文件恢复" onPress={restore} />
         </View>
+      </Card>
+
+      <Card style={{ gap: 10 }}>
+        <Text style={s.h2}>版本与更新</Text>
+        <Text style={s.small}>
+          当前版本 {CURRENT_VERSION}
+          {hasUpdate(upd) ? `，有新版本 ${upd.latest!.name} 可以更新` : ""}
+        </Text>
+        <Btn small title={hasUpdate(upd) ? "查看并更新" : "检查更新"} kind={hasUpdate(upd) ? "pri" : undefined} onPress={() => router.push("/update")} />
       </Card>
     </ScrollView>
   );

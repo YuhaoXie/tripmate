@@ -1,6 +1,8 @@
 // Home: saved destinations.
 import { router } from "expo-router";
-import { Alert, FlatList, Pressable, Text, View } from "react-native";
+import { useEffect } from "react";
+import { Alert, AppState, FlatList, Pressable, Text, View } from "react-native";
+import { checkUpdate, hasUpdate, useUpdate } from "../lib/update";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../state";
 import { Btn, Card, s } from "../ui/kit";
@@ -9,6 +11,12 @@ import { C } from "../ui/theme";
 export default function Home() {
   const { list, remove, aiKey, ready, mapProvider } = useApp();
   const ins = useSafeAreaInsets();
+  const upd = useUpdate();
+  useEffect(() => {
+    checkUpdate(true);
+    const sub = AppState.addEventListener("change", (st) => st === "active" && checkUpdate(true));
+    return () => sub.remove();
+  }, []);
   const del = (id: string, title: string) =>
     Alert.alert(`删除“${title}”？`, "删除后无法恢复（除非你之前备份过）。", [
       { text: "取消", style: "cancel" },
@@ -20,6 +28,12 @@ export default function Home() {
         <Text style={[s.h1, { flex: 1 }]}>TripMate</Text>
         <Btn small title="设置" onPress={() => router.push("/settings")} />
       </View>
+      {hasUpdate(upd) ? (
+        <Pressable onPress={() => router.push("/update")} accessibilityRole="button" style={{ marginHorizontal: 18, marginBottom: 8, padding: 12, borderRadius: 12, backgroundColor: C.accent, flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Text style={[s.body, { color: "#fff", flex: 1 }]}>🎉 有新版本 {upd.latest!.name}，点这里更新</Text>
+          <Text style={{ color: "#fff", fontWeight: "700" }}>›</Text>
+        </Pressable>
+      ) : null}
       {ready && !aiKey ? (
         <Pressable onPress={() => router.push("/settings")} style={{ marginHorizontal: 18, marginBottom: 8, padding: 12, borderRadius: 12, backgroundColor: C.soft }}>
           <Text style={s.body}>还没有设置 AI 密钥，现在会显示示例数据。点这里去设置 DeepSeek 密钥。</Text>
