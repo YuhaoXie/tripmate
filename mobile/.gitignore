@@ -44,3 +44,6 @@ yarn-error.*
 /android
 /ios
 *.keystore
+
+# Firebase config (written by CI from a secret)
+google-services.json

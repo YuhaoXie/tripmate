@@ -3,7 +3,7 @@ name: Build TripMate Android app
 on:
   push:
     branches: [main]
-    paths: ["mobile/**", "!mobile/scripts/**", "!mobile/README.md", ".github/workflows/mobile.yml"]
+    paths: ["mobile/**", "!mobile/scripts/**", "!mobile/README.md", "server/**", ".github/workflows/mobile.yml"]
   workflow_dispatch:
 
 permissions:
@@ -53,6 +53,43 @@ jobs:
           SHA1=$(keytool -list -v -keystore "$RUNNER_TEMP/tripmate.keystore" -alias tripmate -storepass "$TRIPMATE_KEYSTORE_PASSWORD" | grep -m1 "SHA1:" | awk '{print $2}')
           echo "TRIPMATE_CERT_SHA1=$SHA1" >> "$GITHUB_ENV"
           echo "Signing certificate SHA1: $SHA1"
+
+      # The TripMate server (Cloudflare) runs the long AI tasks, so the phone can leave the app.
+      # Skipped (tasks then run on the phone) until the Cloudflare secrets exist.
+      - name: Deploy server
+        working-directory: server
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "No Cloudflare secrets: skipping the server"; exit 0; fi
+          npm ci
+          npx wrangler deploy 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+          URL=$(grep -oE 'https://tripmate-server\.[a-z0-9-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -1)
+          if [ -z "$URL" ]; then echo "Could not find the server URL"; exit 1; fi
+          # A shared token so only TripMate calls the server (derived from a secret; stable between builds).
+          TOKEN=$(printf '%s' "tripmate:$CLOUDFLARE_API_TOKEN" | sha256sum | cut -c1-32)
+          node -e '
+            const e = process.env, out = {};
+            for (const k of ["GOOGLE_REST_KEY", "AMAP_WEB_KEY", "IGNAV_API_KEY", "TRIPMATE_CERT_SHA1", "FCM_SERVICE_ACCOUNT"]) if (e[k]) out[k] = e[k];
+            out.SERVER_TOKEN = process.argv[1];
+            require("fs").writeFileSync(process.env.RUNNER_TEMP + "/secrets.json", JSON.stringify(out));
+          ' "$TOKEN"
+          npx wrangler secret bulk "$RUNNER_TEMP/secrets.json"
+          rm "$RUNNER_TEMP/secrets.json"
+          echo "TRIPMATE_SERVER_URL=$URL" >> "$GITHUB_ENV"
+          echo "TRIPMATE_SERVER_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          echo "Server: $URL"
+
+      - name: Firebase config (push notifications)
+        shell: bash
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > mobile/google-services.json; echo "google-services.json written"; else echo "No GOOGLE_SERVICES_JSON: push disabled"; fi
 
       - name: Install and generate the native project
         working-directory: mobile

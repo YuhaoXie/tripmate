@@ -37,3 +37,18 @@ npm install
 npx tsc --noEmit
 npx expo prebuild -p android && npx expo run:android   # 需要 Android SDK
 ```
+
+## TripMate 服务器（Cloudflare）
+
+找推荐、排日程、查交通住宿和「现在去哪玩」在服务器上运行（`server/`，Cloudflare Workflows），手机交出任务后就可以离开 App；做完后通过 Firebase 推送通知手机。服务器用的是 App 同一份规划代码（`mobile/src/lib/jobs.ts`）。打包时自动部署。
+
+需要的 GitHub secrets：
+
+| Secret | 用途 |
+|---|---|
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 账号 ID |
+| `CLOUDFLARE_API_TOKEN` | 部署用 token（模板 Edit Cloudflare Workers） |
+| `GOOGLE_SERVICES_JSON` | Firebase 的 google-services.json 全文（推送） |
+| `FCM_SERVICE_ACCOUNT` | Firebase 服务账号私钥 JSON 全文（服务器发推送） |
+
+没有 Cloudflare secrets 时，任务在手机上运行（旧方式）。

@@ -1,3 +1,5 @@
+// @ts-ignore -- Node built-in, available when Expo reads this config
+import { existsSync } from "fs";
 import type { ExpoConfig } from "expo/config";
 
 // Keys are injected at build time from GitHub Secrets (see .github/workflows/mobile.yml).
@@ -17,6 +19,8 @@ const config: ExpoConfig = {
     // CI run number, so every published build installs over the previous one.
     versionCode: Number(env.TRIPMATE_BUILD) || 5,
     adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#E8552D" },
+    // Firebase push ("your plan is ready"), written by CI from the GOOGLE_SERVICES_JSON secret.
+    ...(existsSync("./google-services.json") ? { googleServicesFile: "./google-services.json" } : {}),
     permissions: ["REQUEST_INSTALL_PACKAGES", "INTERNET", "ACCESS_NETWORK_STATE", "ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
     blockedPermissions: ["android.permission.RECORD_AUDIO"],
   },
@@ -54,6 +58,8 @@ const config: ExpoConfig = {
     ignavKey: env.IGNAV_API_KEY || "",
     certSha1: env.TRIPMATE_CERT_SHA1 || "",
     buildNumber: env.TRIPMATE_BUILD || "",
+    serverUrl: env.TRIPMATE_SERVER_URL || "",
+    serverToken: env.TRIPMATE_SERVER_TOKEN || "",
   },
 };
 

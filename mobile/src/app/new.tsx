@@ -1,12 +1,12 @@
 // New destination: short chat with follow-up questions, then AI research builds ~50 recommendations.
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { chatTurn, recommend } from "../lib/pipeline";
-import type { Brief, ChatMessage, Destination, Question } from "../lib/types";
-import { uid, ymd } from "../lib/util";
-import { getCurrentPath, useApp } from "../state";
+import { chatTurn } from "../lib/pipeline";
+import type { Brief, ChatMessage } from "../lib/types";
+import { uid } from "../lib/util";
+import { useApp } from "../state";
 import { Btn, Card, Chip, Field, s } from "../ui/kit";
 import { C } from "../ui/theme";
 
@@ -16,7 +16,7 @@ const GEN = "recommend:new";
 const CHAT = "chat:new";
 
 export default function NewTrip() {
-  const { aiKey, upsert, draft, setDraft, jobs, runJob, cancelJob, clearJob } = useApp();
+  const { aiKey, draft, setDraft, jobs, runJob, startTask, cancelJob, clearJob } = useApp();
   const ins = useSafeAreaInsets();
   const { msgs, brief } = draft;
   const [text, setText] = useState("");
@@ -62,41 +62,11 @@ export default function NewTrip() {
 
   function generate(b: Brief, chat: ChatMessage[]) {
     clearJob(GEN);
-    runJob({
+    startTask({
       id: GEN,
       label: `查 ${b.destination || "目的地"}`,
       url: "/new",
-      run: (progress, signal) => recommend(aiKey, b, { count: 50, signal, onProgress: progress }),
-      onDone: (done) => {
-        const now = new Date();
-        const st = b.startDate || ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7));
-        const end = b.endDate || ymd(new Date(+new Date(st + "T12:00:00") + 2 * 864e5));
-        const d: Destination = {
-          id: uid(),
-          kind: "trip",
-          title: b.destination || "新目的地",
-          brief: b,
-          intro: done.intro,
-          categories: done.categories,
-          items: done.items,
-          sources: done.sources || [],
-          filterNote: done.notes || "",
-          chat: chat.map(({ role, content }) => ({ role, content })),
-          selection: { ids: [], start: st, end, pace: /轻松/.test(b.pace) ? "easy" : /紧/.test(b.pace) ? "fast" : "mid", mode: /自驾|开车|租车/.test(b.transport) ? "drive" : "transit", extra: "", base: null, optimize: false },
-          plan: null,
-          routes: {},
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-        };
-        upsert(d);
-        setDraft({ msgs: [], brief: null });
-        const url = `/trip/${d.id}`;
-        if (getCurrentPath() === "/new") {
-          router.replace(url as any);
-          return;
-        }
-        return { title: `${d.title} 的推荐清单好了`, body: `共 ${d.items.length} 个推荐，点开挑想去的地方。`, url };
-      },
+      input: { kind: "recommend", destId: uid(), brief: b, chat: chat.map(({ role, content }) => ({ role, content })) },
     });
   }
 

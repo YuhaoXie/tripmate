@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "es2022",
+    "moduleResolution": "bundler",
+    "lib": ["es2022"],
+    "types": ["@cloudflare/workers-types", "node"],
+    "strict": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "paths": {
+      "react-native": ["./src/shims/react-native.ts"],
+      "expo-constants": ["./src/shims/expo-constants.ts"],
+      "expo-location": ["../mobile/node_modules/expo-location"],
+      "expo-gaode-map": ["../mobile/node_modules/expo-gaode-map"]
+    }
+  },
+  "include": ["src"]
+}

@@ -1,11 +1,19 @@
 // Local notifications: tell the user when a job finished or the AI needs an answer, while the app is in the background.
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
+import { emitTaskPush } from "./remote";
 
 let asked = false;
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  handleNotification: async (n) => {
+    // A "task done" push from the TripMate server while the app is open: fetch the result instead of showing it.
+    if ((n.request.content.data as any)?.taskId) {
+      emitTaskPush();
+      return { shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false };
+    }
+    return { shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false };
+  },
 });
 
 export async function ensurePermission() {

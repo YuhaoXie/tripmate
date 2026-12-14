@@ -1,0 +1,17 @@
+{
+  // TripMate server: runs the long AI tasks (recommendations, itinerary, travel, "what now") for the Android app,
+  // so the phone can leave the app or lose the network. Deployed by .github/workflows/mobile.yml.
+  "name": "tripmate-server",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workflows": [{ "name": "tripmate-task", "binding": "TASKS", "class_name": "TripTask" }],
+  // The app's planning code (mobile/src/lib) runs here unchanged; phone-only modules are swapped for stand-ins.
+  "alias": {
+    "react-native": "./src/shims/react-native.ts",
+    "expo-constants": "./src/shims/expo-constants.ts",
+    "expo-location": "./src/shims/unavailable.ts",
+    "expo-gaode-map": "./src/shims/unavailable.ts"
+  },
+  "observability": { "enabled": true }
+}

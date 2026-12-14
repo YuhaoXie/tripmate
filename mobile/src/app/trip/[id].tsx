@@ -12,12 +12,12 @@ import { makeSignal } from "../../lib/ai";
 import { modeLabel } from "../../lib/geo";
 import { isEnded, linksFor, openLink, priceLabel, ratingLabel } from "../../lib/links";
 import { exportPdf, planHtml, recsHtml } from "../../lib/pdf";
-import { makePlan, planRoutes, recommend } from "../../lib/pipeline";
+import { planRoutes } from "../../lib/pipeline";
 import { swapStop } from "../../lib/now";
 import { km } from "../../lib/geo";
 import { isMainland, searchPlace } from "../../lib/places";
 import { buildTimeline, CAPS, type TLDay } from "../../lib/timeline";
-import type { Brief, Category, Destination, Item } from "../../lib/types";
+import type { Brief, Destination, Item } from "../../lib/types";
 import { dateRange, dur, hm, md, ymd } from "../../lib/util";
 import { useApp } from "../../state";
 import { Badge, Btn, Card, Chip, Field, Seg, s } from "../../ui/kit";
@@ -171,7 +171,7 @@ const ItemCard = memo(function ItemCard(p: { x: Item; on: boolean; color: string
 });
 
 function Recs({ d, set, toggle, onShow }: { d: Destination; set: (p: Partial<Destination>) => void; toggle: (id: string) => void; onShow: (id: string) => void }) {
-  const { aiKey, jobs, runJob, clearJob, patch } = useApp();
+  const { aiKey, jobs, startTask, clearJob, patch } = useApp();
   const ins = useSafeAreaInsets();
   const [cat, setCat] = useState("all");
   const [q, setQ] = useState("");
@@ -191,34 +191,13 @@ function Recs({ d, set, toggle, onShow }: { d: Destination; set: (p: Partial<Des
   const busy = moreJob && !moreJob.error ? moreJob.searches.length ? "搜索：" + moreJob.searches[moreJob.searches.length - 1] : moreJob.status : "";
   function addMore() {
     clearJob(`more:${d.id}`);
-    runJob({
+    startTask({
       id: `more:${d.id}`,
       label: "补充推荐",
       url: `/trip/${d.id}`,
-      run: (progress, signal) => recommend(aiKey, d.brief, { exclude: d.items.map((x) => x.name), focus: more, count: 12, onProgress: progress, signal }),
-      onDone: (done) => {
-        let added = 0;
-        patch(d.id, (cur) => {
-          const cats: Category[] = [...cur.categories];
-          const remap: Record<string, string> = {};
-          done.categories.forEach((c) => {
-            const same = cats.find((x) => x.name === c.name || x.id === c.id);
-            if (same) remap[c.id] = same.id;
-            else {
-              const nc = { ...c, id: cats.some((x) => x.id === c.id) ? c.id + "2" : c.id, color: DAYC[cats.length % DAYC.length] };
-              remap[c.id] = nc.id;
-              cats.push(nc);
-            }
-          });
-          const names = new Set(cur.items.map((x) => x.name));
-          const add = done.items.filter((x) => !names.has(x.name)).map((x) => ({ ...x, category: remap[x.category] || x.category }));
-          added = add.length;
-          return { categories: cats, items: [...cur.items, ...add] };
-        });
-        setMore("");
-        return { title: "补充推荐好了", body: `${d.title} 新增了一些推荐。`, url: `/trip/${d.id}` };
-      },
+      input: { kind: "more", destId: d.id, title: d.title, brief: d.brief, exclude: d.items.map((x) => x.name), focus: more },
     });
+    setMore("");
   }
 
   return (
@@ -339,7 +318,7 @@ function DateBtn({ value, onChange, min }: { value: string; onChange: (v: string
 }
 
 function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partial<Destination>) => void; onShowDay: (date: string) => void; onPdf: () => void }) {
-  const { aiKey, jobs, runJob, clearJob, cancelJob, patch } = useApp();
+  const { aiKey, jobs, startTask, clearJob, cancelJob, patch } = useApp();
   const ins = useSafeAreaInsets();
   const sel = d.selection;
   const setSel = (patch: Partial<Destination["selection"]>) => set({ selection: { ...sel, ...patch } });
@@ -358,20 +337,24 @@ function PlanTab({ d, set, onShowDay, onPdf }: { d: Destination; set: (p: Partia
     if (!sel.ids.length || !dates.length) return;
     clearJob(`plan:${d.id}`);
     const items = sel.ids.map((x) => byId[x]).filter(Boolean);
-    const snap = { brief: d.brief, items, dates, pace: sel.pace, mode: sel.mode, base: sel.base, extra: sel.extra + travelExtra(d), optimize: sel.optimize, noReturn: sel.noReturn, all: d.items };
-    runJob({
+    startTask({
       id: `plan:${d.id}`,
       label: "规划日程",
       url: `/trip/${d.id}`,
-      run: async (progress, signal) => {
-        const p = await makePlan(aiKey, { ...snap, signal, onProgress: (e) => progress(e.chars ? { status: `AI 正在规划…已写出 ${e.chars} 字` } : e) });
-        progress({ status: "正在计算真实路线…" });
-        const routes = await planRoutes(p, snap.all, snap.base, snap.mode, snap.optimize, snap.brief, snap.noReturn).catch(() => ({}));
-        return { p, routes };
-      },
-      onDone: ({ p, routes }) => {
-        patch(d.id, { plan: p, routes });
-        return { title: "日程排好了", body: `${d.title}：${p.verdict}。${p.summary}`.slice(0, 120), url: `/trip/${d.id}` };
+      input: {
+        kind: "plan",
+        destId: d.id,
+        title: d.title,
+        brief: d.brief,
+        items,
+        all: d.items,
+        dates,
+        pace: sel.pace,
+        mode: sel.mode,
+        base: sel.base,
+        extra: sel.extra + travelExtra(d),
+        optimize: sel.optimize,
+        noReturn: sel.noReturn,
       },
     });
   }

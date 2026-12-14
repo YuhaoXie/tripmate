@@ -97,7 +97,7 @@ function waitForNetwork(ms: number, signal?: CallOptions["signal"]) {
       done = true;
       sub?.remove();
       clearTimeout(t1);
-      clearTimeout(t2);
+      if (t2) clearTimeout(t2);
       resolve();
     };
     let sub: { remove: () => void } | undefined;
@@ -119,6 +119,8 @@ function waitForNetwork(ms: number, signal?: CallOptions["signal"]) {
 }
 
 function callOnce(opts: CallOptions): Promise<Message> {
+  // No XMLHttpRequest (the TripMate server): a plain, non-streaming request.
+  if (typeof XMLHttpRequest === "undefined") return callFetch(opts);
   const p = providerOf(opts.key);
   const base = baseOverride || (globalThis as any).__TRIPMATE_AI_BASE__;
   const url = base ? String(base).replace(/\/$/, "") + "/v1/messages" : ENDPOINT[p];
@@ -221,6 +223,36 @@ function callOnce(opts: CallOptions): Promise<Message> {
     }
     xhr.send(JSON.stringify(body));
   });
+}
+
+async function callFetch(opts: CallOptions): Promise<Message> {
+  const p = providerOf(opts.key);
+  const base = baseOverride || (globalThis as any).__TRIPMATE_AI_BASE__;
+  const url = base ? String(base).replace(/\/$/, "") + "/v1/messages" : ENDPOINT[p];
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": opts.key, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ model: MODEL[p], ...opts.body, stream: false }),
+    });
+  } catch {
+    throw new AIError(friendly(0, ""), 0);
+  }
+  const text = await res.text();
+  if (res.status !== 200) throw new AIError(friendly(res.status, text), res.status);
+  let m: any;
+  try {
+    m = JSON.parse(text);
+  } catch {
+    throw new AIError("AI 返回的内容格式不对", 500);
+  }
+  const content: Block[] = m.content || [];
+  for (const b of content) {
+    if (b.type === "text") opts.onText?.((b.text || "").length);
+    if (b.type === "server_tool_use") opts.onToolUse?.(b);
+  }
+  return { content, stop_reason: m.stop_reason ?? null };
 }
 
 /** Pull a JSON object out of model text (DeepSeek may wrap it in ``` fences or add a sentence). */

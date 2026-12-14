@@ -1,13 +1,14 @@
 // 现在去哪玩 (P 人模式): locate the user, ask a few quick questions, then build a ready-to-go route.
 import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { locate, type Here } from "../lib/here";
-import { nowPlan } from "../lib/now";
+import { localStamp } from "../lib/jobs";
+import { uid } from "../lib/util";
 import { searchPlace } from "../lib/places";
 import { weatherNow } from "../lib/weather";
-import { getCurrentPath, useApp } from "../state";
+import { useApp } from "../state";
 import { Btn, Card, Chip, Field, s } from "../ui/kit";
 import { C } from "../ui/theme";
 
@@ -34,7 +35,7 @@ function startDate(w: string) {
 }
 
 export default function NowScreen() {
-  const { aiKey, upsert, region, jobs, runJob, cancelJob, clearJob } = useApp();
+  const { aiKey, region, jobs, startTask, cancelJob, clearJob } = useApp();
   const ins = useSafeAreaInsets();
   const [here, setHere] = useState<Here | null>(null);
   const [locErr, setLocErr] = useState("");
@@ -94,29 +95,19 @@ export default function NowScreen() {
     clearJob("now");
     const st = startDate(when);
     const hours = len[0] === "一整晚" ? Math.min(5, Math.max(2, 23.5 - st.getHours() - st.getMinutes() / 60)) : len[1];
-    runJob({
+    startTask({
       id: "now",
       label: "现在去哪玩",
       url: "/now",
-      run: (progress, signal) =>
-        nowPlan(
-          aiKey,
-          {
-            here,
-            startAt: st,
-            hours,
-            info: { duration: len[0], wants, who: who || "未说明", move, budget, extra, weather, startLabel: WHEN.find((w) => w[0] === when)?.[1] || "现在" },
-          },
-          { signal, onProgress: progress },
-        ),
-      onDone: (d) => {
-        upsert(d);
-        const url = `/trip/${d.id}`;
-        if (getCurrentPath() === "/now") {
-          router.replace(url as any);
-          return;
-        }
-        return { title: "路线排好了", body: `${d.title}：${d.selection.ids.length} 站，点开就能出发。`, url };
+      input: {
+        kind: "now",
+        destId: uid(),
+        ask: {
+          here,
+          startAt: localStamp(st),
+          hours,
+          info: { duration: len[0], wants, who: who || "未说明", move, budget, extra, weather, startLabel: WHEN.find((w) => w[0] === when)?.[1] || "现在" },
+        },
       },
     });
   }

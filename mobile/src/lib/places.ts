@@ -44,7 +44,7 @@ async function google(query: string, bias?: { lat: number; lng: number }): Promi
     body: JSON.stringify(body),
   });
   if (!r.ok) return null;
-  const p: any = (await r.json()).places?.[0];
+  const p: any = ((await r.json()) as any).places?.[0];
   if (!p?.location) return null;
   const a = p.priceRange?.startPrice?.units ? Number(p.priceRange.startPrice.units) : undefined;
   const b = p.priceRange?.endPrice?.units ? Number(p.priceRange.endPrice.units) : undefined;

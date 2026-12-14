@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KEYS } from "../lib/config";
-import { bookingLinks, hotelLinks, searchTravel } from "../lib/travel";
+import { bookingLinks, hotelLinks } from "../lib/travel";
 import type { Destination, TravelLeg, TravelOption } from "../lib/types";
 import { md } from "../lib/util";
 import { useApp } from "../state";
@@ -27,7 +27,7 @@ function Leg({ l }: { l: TravelLeg }) {
 }
 
 export default function TravelTab({ d, onPlan }: { d: Destination; onPlan: () => void }) {
-  const { aiKey, jobs, runJob, clearJob, cancelJob, patch, region } = useApp();
+  const { aiKey, jobs, startTask, clearJob, cancelJob, patch, region } = useApp();
   const ins = useSafeAreaInsets();
   const t = d.travel;
   const [origin, setOrigin] = useState(t?.origin || d.brief.origin || "");
@@ -40,15 +40,19 @@ export default function TravelTab({ d, onPlan }: { d: Destination; onPlan: () =>
   function go() {
     if (!origin.trim()) return Alert.alert("从哪里出发？", "填上出发城市，才能查机票和火车。");
     clearJob(`travel:${d.id}`);
-    runJob({
+    startTask({
       id: `travel:${d.id}`,
       label: "查交通住宿",
       url: `/trip/${d.id}`,
-      run: (progress, signal) =>
-        searchTravel(aiKey, d, { origin: origin.trim(), adults: Number(adults) || 2, start, end, market: (region?.country || "").length === 2 ? region!.country : "US", onProgress: progress, signal }),
-      onDone: (travel) => {
-        patch(d.id, (cur) => ({ travel: { ...travel, chosen: travel.options[0]?.id }, brief: { ...cur.brief, origin: origin.trim(), adults: Number(adults) || 2 } }));
-        return { title: "交通和住宿查好了", body: `${d.title}：${travel.options.length} 个交通方案，${travel.hotels.length} 家酒店。`, url: `/trip/${d.id}` };
+      input: {
+        kind: "travel",
+        destId: d.id,
+        d,
+        origin: origin.trim(),
+        adults: Number(adults) || 2,
+        start,
+        end,
+        market: (region?.country || "").length === 2 ? region!.country : "US",
       },
     });
   }
