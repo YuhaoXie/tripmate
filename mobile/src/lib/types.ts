@@ -59,7 +59,7 @@ export interface Item {
   priceText?: string;
   /** Google's price range for the place, e.g. "CA$20–30", when Google has one. */
   googlePrice?: string;
-  /** Thumbnail: Google photo name or AMap image URL (see photoSource). */
+  /** Photo URL from 高德 (mainland China); other places get one from photos.ts. */
   photo?: string;
   isFood?: boolean;
   website?: string;

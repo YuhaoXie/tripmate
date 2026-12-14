@@ -19,7 +19,7 @@ export interface PlaceHit {
   priceMid?: number;
   status?: string;
   cityCode?: string;
-  /** Google: photo resource name ("places/…/photos/…"); AMap: an image URL. */
+  /** AMap: a photo URL of the place. */
   photo?: string;
   source: "google" | "amap";
 }
@@ -35,7 +35,7 @@ async function google(query: string, bias?: { lat: number; lng: number }): Promi
   if (!KEYS.googleRest) return null;
   const fields = [
     "places.id", "places.displayName", "places.formattedAddress", "places.location", "places.googleMapsUri", "places.businessStatus",
-    "places.rating", "places.userRatingCount", "places.websiteUri", "places.priceLevel", "places.priceRange", "places.photos",
+    "places.rating", "places.userRatingCount", "places.websiteUri", "places.priceLevel", "places.priceRange",
   ];
   const body: any = { textQuery: query, languageCode: "zh-CN", pageSize: 1 };
   if (bias && isFinite(bias.lat) && isFinite(bias.lng) && (bias.lat || bias.lng))
@@ -62,7 +62,6 @@ async function google(query: string, bias?: { lat: number; lng: number }): Promi
     ratingCount: p.userRatingCount,
     website: p.websiteUri,
     status: p.businessStatus,
-    photo: p.photos?.[0]?.name,
     ...(a !== undefined || b !== undefined
       ? { price: `${cur} ${a ?? ""}${b !== undefined ? "–" + b : "+"}`.trim(), priceMid: a !== undefined && b !== undefined ? (a + b) / 2 : a ?? b }
       : p.priceLevel in LEVEL
@@ -99,16 +98,6 @@ async function amapWeb(query: string, city: string, bias?: { lat: number; lng: n
     photo: Array.isArray(p.photos) && p.photos[0]?.url ? String(p.photos[0].url).replace(/^http:/, "https:") : undefined,
     source: "amap",
   };
-}
-
-/** A thumbnail for a place photo (Google photos need this app's key and headers; AMap photos are plain URLs). */
-export function photoSource(photo: string | undefined, width = 240): { uri: string; headers?: Record<string, string> } | null {
-  if (!photo) return null;
-  if (/^https?:/.test(photo)) return { uri: photo };
-  if (!KEYS.googleRest) return null;
-  const h = googleHeaders();
-  delete h["X-Goog-Api-Key"];
-  return { uri: `https://places.googleapis.com/v1/${photo}/media?maxWidthPx=${width}&key=${KEYS.googleRest}`, headers: h };
 }
 
 /** AMap native SDK search (uses the Android key; no Web key needed). */
